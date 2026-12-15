@@ -5,6 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 
 add_executable(UmbraRT
         src/app/main.cpp
+        src/app/Application.h src/app/Application.cpp
         src/core/Camera.h src/core/Camera.cpp
         src/platform/Input.h src/platform/Input.cpp
         src/platform/Window.h src/platform/Window.cpp
