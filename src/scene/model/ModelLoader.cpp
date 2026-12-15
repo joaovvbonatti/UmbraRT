@@ -1,4 +1,4 @@
-#include "ModelLoader.h"
+#include "scene/model/ModelLoader.h"
 
 #include <iostream>
 

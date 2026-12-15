@@ -1,6 +1,6 @@
 #pragma once
 #include "glad/gl.h"
-#include "Model/Triangle.h"
+#include "scene/model/Triangle.h"
 
 class TriangleBuffer {
 public:

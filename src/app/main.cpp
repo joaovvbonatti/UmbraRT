@@ -1,14 +1,14 @@
 #include <iostream>
 #include <GLFW/glfw3.h>
 
-#include "Camera.h"
-#include "DebugUI.h"
-#include "Input.h"
-#include "Renderer.h"
-#include "Window.h"
-#include "Scene.h"
+#include "core/Camera.h"
+#include "ui/DebugUI.h"
+#include "platform/Input.h"
+#include "renderer/Renderer.h"
+#include "platform/Window.h"
+#include "scene/Scene.h"
 #include "glm/ext/matrix_transform.hpp"
-#include "Model/ModelLoader.h"
+#include "scene/model/ModelLoader.h"
 
 int main() {
 
@@ -37,7 +37,7 @@ int main() {
     //cube.transform = glm::translate(glm::mat4(1.0f), glm::vec3(-5.0f, 3.0f, 0.0f));
     //scene.models.push_back(std::move(cube));
 
-    Model suzanne = ModelLoader::load("assets/suzanne-0.3.obj");
+    /*Model suzanne = ModelLoader::load("assets/suzanne-0.3.obj");
     glm::vec3 position(-3.0f, 3.0f, -0.0f);
     glm::vec3 scale(2.0f);
     suzanne.transform =
@@ -51,7 +51,7 @@ int main() {
 
     scene.models.push_back(std::move(suzanne));
     scene.buildTriangles();
-    std::cout << "Triangles: " << scene.triangles.size() << std::endl;
+    std::cout << "Triangles: " << scene.triangles.size() << std::endl;*/
 
     while (!window.shouldClose()) {
         float currentFrame = glfwGetTime();

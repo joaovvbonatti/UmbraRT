@@ -1,4 +1,4 @@
-#include "AccumulationBuffer.h"
+#include "renderer/AccumulationBuffer.h"
 
 #include <iostream>
 

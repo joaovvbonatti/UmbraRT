@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
 
-#include "Model.h"
+#include "scene/model/Model.h"
 
 class ModelLoader {
 public:

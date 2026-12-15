@@ -1,11 +1,11 @@
 #pragma once
 
-#include "AccumulationBuffer.h"
-#include "Camera.h"
-#include "Scene.h"
-#include "Shader.h"
+#include "renderer/AccumulationBuffer.h"
+#include "core/Camera.h"
+#include "scene/Scene.h"
+#include "renderer/Shader.h"
 #include "glad/gl.h"
-#include "TriangleBuffer.h"
+#include "renderer/TriangleBuffer.h"
 
 class Renderer {
 public:

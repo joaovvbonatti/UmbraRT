@@ -1,7 +1,7 @@
 #pragma once
 #include <vector>
 
-#include "Vertex.h"
+#include "scene/model/Vertex.h"
 
 class Mesh {
 public:

@@ -1,5 +1,5 @@
 #pragma once
-#include "Mesh.h"
+#include "scene/model/Mesh.h"
 #include <glm/glm.hpp>
 
 class Model {

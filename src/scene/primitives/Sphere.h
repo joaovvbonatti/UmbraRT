@@ -1,6 +1,6 @@
 #pragma once
 #include "glm/vec3.hpp"
-#include "Material.h"
+#include "scene/material/Material.h"
 
 class Sphere {
 public:

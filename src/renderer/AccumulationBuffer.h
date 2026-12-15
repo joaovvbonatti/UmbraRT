@@ -1,5 +1,5 @@
 #pragma once
-#include "Camera.h"
+#include "core/Camera.h"
 #include "glad/gl.h"
 
 class AccumulationBuffer {

@@ -3,39 +3,29 @@ project(UmbraRT)
 
 set(CMAKE_CXX_STANDARD 20)
 
-add_executable(UmbraRT src/main.cpp
-        include/Shader.h
-        src/Shader.cpp
-        include/Camera.h
-        src/Camera.cpp
-        include/Input.h
-        src/Input.cpp
-        include/Renderer.h
-        src/Renderer.cpp
-        include/Window.h
-        src/Window.cpp
-        include/DebugUI.h
-        src/DebugUI.cpp
-        include/Scene.h
-        src/Scene.cpp
-        include/Sphere.h
-        include/AccumulationBuffer.h
-        src/AccumulationBuffer.cpp
-        include/Box.h
-        include/Material.h
-        include/Plane.h
-        src/Model/Vertex.h
-        src/Model/Mesh.h
-        src/Model/Model.h
-        src/Model/ModelLoader.h
-        src/Model/ModelLoader.cpp
-        src/Model/Triangle.h
-        include/TriangleBuffer.h
-        src/TriangleBuffer.cpp
+add_executable(UmbraRT
+        src/app/main.cpp
+        src/core/Camera.h src/core/Camera.cpp
+        src/platform/Input.h src/platform/Input.cpp
+        src/platform/Window.h src/platform/Window.cpp
+        src/scene/Scene.h src/scene/Scene.cpp
+        src/scene/primitives/Sphere.h
+        src/scene/primitives/Box.h
+        src/scene/primitives/Plane.h
+        src/scene/material/Material.h
+        src/scene/model/Vertex.h
+        src/scene/model/Mesh.h
+        src/scene/model/Model.h
+        src/scene/model/ModelLoader.h src/scene/model/ModelLoader.cpp
+        src/scene/model/Triangle.h
+        src/renderer/Shader.h src/renderer/Shader.cpp
+        src/renderer/Renderer.h src/renderer/Renderer.cpp
+        src/renderer/AccumulationBuffer.h src/renderer/AccumulationBuffer.cpp
+        src/renderer/TriangleBuffer.h src/renderer/TriangleBuffer.cpp
+        src/ui/DebugUI.h src/ui/DebugUI.cpp
 )
 
 target_include_directories(UmbraRT PRIVATE
-        include
         src
         external/glm
         external/imgui

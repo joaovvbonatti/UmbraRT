@@ -1,7 +1,7 @@
 #pragma once
-#include "Camera.h"
-#include "Renderer.h"
-#include "Scene.h"
+#include "core/Camera.h"
+#include "renderer/Renderer.h"
+#include "scene/Scene.h"
 #include "GLFW/glfw3.h"
 
 class DebugUI {

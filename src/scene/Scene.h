@@ -1,11 +1,11 @@
 #pragma once
 #include <vector>
 
-#include "Box.h"
-#include "Plane.h"
-#include "Sphere.h"
-#include "Model/Model.h"
-#include "Model/Triangle.h"
+#include "scene/primitives/Box.h"
+#include "scene/primitives/Plane.h"
+#include "scene/primitives/Sphere.h"
+#include "scene/model/Model.h"
+#include "scene/model/Triangle.h"
 
 
 enum class SelectedObject {

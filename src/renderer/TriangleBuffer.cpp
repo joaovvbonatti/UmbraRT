@@ -1,4 +1,4 @@
-#include "TriangleBuffer.h"
+#include "renderer/TriangleBuffer.h"
 
 #include "glm/vec4.hpp"
 

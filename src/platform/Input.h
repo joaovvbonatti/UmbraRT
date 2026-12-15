@@ -1,5 +1,5 @@
 #pragma once
-#include "Camera.h"
+#include "core/Camera.h"
 #include "GLFW/glfw3.h"
 
 class Input {

@@ -1,5 +1,5 @@
 #pragma once
-#include "Material.h"
+#include "scene/material/Material.h"
 #include "glm/vec3.hpp"
 
 class Box {
