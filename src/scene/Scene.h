@@ -33,4 +33,5 @@ public:
 };
 
 Scene randomScene(int seed);
+Scene floatingGridScene(int seed);
 Scene cornell();

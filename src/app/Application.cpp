@@ -8,7 +8,7 @@ Application::Application()
       ui(window.getHandle()),
       lastFrame(static_cast<float>(glfwGetTime())),
       renderer(),
-      scene(cornell()) {
+      scene(floatingGridScene(42)) {
     camera.position = glm::vec3(-10.0f, 5.0f, 0.0f);
     camera.yaw = 0.0f;
 }

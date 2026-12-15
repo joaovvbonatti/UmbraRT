@@ -88,6 +88,56 @@ Scene randomScene(int seed) {
     return scene;
 }
 
+Scene floatingGridScene(int seed) {
+    Scene scene;
+    std::mt19937 rng(seed);
+
+    auto randomFloat = [&](float min, float max) {
+        return std::uniform_real_distribution<float>(min, max)(rng);
+    };
+    auto randomColor = [&]() {
+        return glm::vec3(randomFloat(0.25f, 1.0f), randomFloat(0.25f, 1.0f), randomFloat(0.25f, 1.0f));
+    };
+
+    constexpr int columns = 5;
+    constexpr int rows = 5;
+    constexpr int layers = 5;
+    constexpr float spacing = 2.0f;
+    for (int layer = 0; layer < layers; ++layer) {
+        for (int row = 0; row < rows; ++row) {
+            for (int column = 0; column < columns; ++column) {
+                const glm::vec3 position(
+                    (column - (columns - 1) * 0.5f) * spacing,
+                    0.6f + layer * spacing,
+                    (row - (rows - 1) * 0.5f) * spacing
+                );
+                constexpr float size = 0.6f;
+                const bool emissive = randomFloat(0.0f, 1.0f) < 0.05f;
+                const Material material(
+                    emissive ? Material::DIFFUSE : Material::METAL,
+                    randomColor(),
+                    emissive ? 0.0f : 0.2f,
+                    emissive ? 1.0f : 0.0f,
+                    0.0f
+                );
+
+                if (randomFloat(0.0f, 1.0f) < 0.5f) {
+                    scene.spheres.emplace_back(position, size, material);
+                } else {
+                    const float side = size * 2.0f;
+                    scene.boxes.emplace_back(position, glm::vec3(side), material);
+                }
+            }
+        }
+    }
+
+    scene.planes.emplace_back();
+    scene.planes.back().point = glm::vec3(0.0f);
+    scene.planes.back().normal = glm::vec3(0.0f, 1.0f, 0.0f);
+    scene.planes.back().material = Material(Material::DIFFUSE, glm::vec3(0.45f), 0.0f, 0.0f, 0.0f);
+    return scene;
+}
+
 Scene cornell() {
     Scene scene;
 
