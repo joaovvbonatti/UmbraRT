@@ -80,11 +80,25 @@ void RayTracingPass::sendToGPU(Scene& scene) {
 }
 
 GLuint RayTracingPass::execute(RenderContext& context, GLuint) {
-    sendToGPU(context.scene);
+    const bool sceneDirty = context.scene.isDirty();
+    if (sceneDirty)
+        sendToGPU(context.scene);
+
     glBindFramebuffer(GL_FRAMEBUFFER, context.accumulation.framebuffer());
     glViewport(0, 0, context.width, context.height);
 
     shader.use();
+    if (sceneDirty) {
+        shader.setInt("uSphereCount", context.scene.spheres.size());
+        shader.setInt("uBoxCount", context.scene.boxes.size());
+        shader.setVec3("uSkyColor", context.scene.skyColor);
+        shader.setVec3("uSkyHorizon", context.scene.skyHorizon);
+        shader.setFloat("uSkyIntensity", context.scene.skyIntensity);
+        shader.setInt("uPlaneCount", context.scene.planes.size());
+        shader.setInt("uTriangleCount", context.scene.triangles.size());
+        context.scene.markClean();
+    }
+
     shader.setVec2("uResolution", glm::vec2(context.width, context.height));
     shader.setVec3("uCameraPosition", context.camera.position);
     shader.setVec3("uCameraForward", context.camera.forward);
@@ -92,13 +106,6 @@ GLuint RayTracingPass::execute(RenderContext& context, GLuint) {
     shader.setVec3("uCameraUp", context.camera.up);
     shader.setFloat("uCameraFov", context.camera.fov);
     shader.setInt("uFrame", context.frameIndex);
-    shader.setInt("uSphereCount", context.scene.spheres.size());
-    shader.setInt("uBoxCount", context.scene.boxes.size());
-    shader.setVec3("uSkyColor", context.scene.skyColor);
-    shader.setVec3("uSkyHorizon", context.scene.skyHorizon);
-    shader.setFloat("uSkyIntensity", context.scene.skyIntensity);
-    shader.setInt("uPlaneCount", context.scene.planes.size());
-    shader.setInt("uTriangleCount", context.scene.triangles.size());
 
     glEnable(GL_BLEND);
     glBlendEquation(GL_FUNC_ADD);

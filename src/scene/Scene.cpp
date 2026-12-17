@@ -202,4 +202,6 @@ void Scene::buildTriangles() {
             }
         }
     }
+
+    markDirty();
 }

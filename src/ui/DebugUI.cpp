@@ -143,6 +143,9 @@ bool DebugUI::drawScenePanel(Scene &scene) {
 
     ImGui::End();
 
+    if (changed)
+        scene.markDirty();
+
     return changed;
 }
 
@@ -199,6 +202,9 @@ bool DebugUI::drawSkyPanel(Scene& scene) {
     changed |= ImGui::DragFloat("Sky intensity", &scene.skyIntensity, 0.01);
 
     ImGui::End();
+
+    if (changed)
+        scene.markDirty();
 
     return changed;
 }

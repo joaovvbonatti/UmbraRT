@@ -29,7 +29,14 @@ public:
     float skyIntensity = 1.0;
     glm::vec3 skyHorizon = glm::vec3(0.75, 0.85, 1.0);
 
+    void markDirty() { dirty = true; }
+    bool isDirty() const { return dirty; }
+    void markClean() { dirty = false; }
+
     void buildTriangles();
+
+private:
+    bool dirty = true;
 };
 
 Scene randomScene(int seed);
