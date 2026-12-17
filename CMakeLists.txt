@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 4.2)
 project(UmbraRT)
 
 set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_executable(UmbraRT
         src/app/main.cpp
@@ -21,6 +23,9 @@ add_executable(UmbraRT
         src/scene/model/Triangle.h
         src/renderer/Shader.h src/renderer/Shader.cpp
         src/renderer/Renderer.h src/renderer/Renderer.cpp
+        src/renderer/RenderPass.h
+        src/renderer/RayTracingPass.h src/renderer/RayTracingPass.cpp
+        src/renderer/PresentPass.h src/renderer/PresentPass.cpp
         src/renderer/AccumulationBuffer.h src/renderer/AccumulationBuffer.cpp
         src/renderer/TriangleBuffer.h src/renderer/TriangleBuffer.cpp
         src/ui/DebugUI.h src/ui/DebugUI.cpp
