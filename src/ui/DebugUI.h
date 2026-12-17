@@ -1,6 +1,7 @@
 #pragma once
 #include "core/Camera.h"
 #include "renderer/Renderer.h"
+#include "ui/SceneEditorPanel.h"
 #include "scene/Scene.h"
 #include "GLFW/glfw3.h"
 
@@ -13,9 +14,10 @@ public:
     void render(Camera& camera);
     void endFrame();
 
-    bool drawScenePanel(Scene& scene);
+    bool drawSceneEditorPanel(Scene& scene);
     bool drawCameraPanel(Camera& camera);
     bool drawRenderPanel(Renderer& renderer);
     void drawViewport(Renderer& renderer);
-    bool drawSkyPanel(Scene& scene);
+private:
+    SceneEditorPanel sceneEditorPanel;
 };

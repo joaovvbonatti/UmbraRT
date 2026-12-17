@@ -29,6 +29,7 @@ add_executable(UmbraRT
         src/renderer/AccumulationBuffer.h src/renderer/AccumulationBuffer.cpp
         src/renderer/TriangleBuffer.h src/renderer/TriangleBuffer.cpp
         src/ui/DebugUI.h src/ui/DebugUI.cpp
+        src/ui/SceneEditorPanel.h src/ui/SceneEditorPanel.cpp
 )
 
 target_include_directories(UmbraRT PRIVATE

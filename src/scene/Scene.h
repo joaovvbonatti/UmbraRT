@@ -8,12 +8,6 @@
 #include "scene/model/Triangle.h"
 
 
-enum class SelectedObject {
-    None,
-    Sphere,
-    Box
-};
-
 class Scene {
 public:
     std::vector<Sphere> spheres;
@@ -21,9 +15,6 @@ public:
     std::vector<Plane> planes;
     std::vector<Model> models;
     std::vector<Triangle> triangles;
-
-    SelectedObject selectedObject = SelectedObject::None;
-    int selectedIndex = -1;
 
     glm::vec3 skyColor = glm::vec3(0.5, 0.7, 1.0);
     float skyIntensity = 1.0;

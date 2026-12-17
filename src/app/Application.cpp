@@ -27,9 +27,8 @@ int Application::run() {
 
         ui.beginFrame();
         changed |= ui.drawCameraPanel(camera);
-        changed |= ui.drawScenePanel(scene);
+        changed |= ui.drawSceneEditorPanel(scene);
         changed |= ui.drawRenderPanel(renderer);
-        changed |= ui.drawSkyPanel(scene);
         ui.drawViewport(renderer);
         ui.endFrame();
 
