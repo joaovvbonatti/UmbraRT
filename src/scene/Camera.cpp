@@ -38,7 +38,8 @@ void Camera::processMouse(float dx,float dy) {
     updateVectors();
 }
 
-void Camera::processKeyboard(bool moveForward, bool moveBackward, bool moveLeft, bool moveRight, float dt) {
+void Camera::processKeyboard(bool moveForward, bool moveBackward, bool moveLeft, bool moveRight,
+                             bool moveUp, bool moveDown, float dt) {
     float velocity = speed * dt;
 
     if(moveForward)
@@ -52,4 +53,10 @@ void Camera::processKeyboard(bool moveForward, bool moveBackward, bool moveLeft,
 
     if(moveRight)
         position += right * velocity;
+
+    if(moveUp)
+        position += up * velocity;
+
+    if(moveDown)
+        position -= up * velocity;
 }

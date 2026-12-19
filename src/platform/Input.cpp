@@ -55,8 +55,11 @@ void Input::update(float deltaTime) {
     bool moveBackward = glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS;
     bool moveLeft = glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS;
     bool moveRight = glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS;
+    bool moveUp = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
+    bool moveDown = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
+                    glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS;
 
-    camera.processKeyboard(moveForward, moveBackward, moveLeft, moveRight, deltaTime);
+    camera.processKeyboard(moveForward, moveBackward, moveLeft, moveRight, moveUp, moveDown, deltaTime);
 }
 
 void Input::setMouseCaptured(bool captured) {

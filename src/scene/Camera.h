@@ -10,7 +10,7 @@ public:
 
     void updateVectors();
 
-    void processKeyboard(bool forward, bool backward, bool left, bool right, float deltaTime);
+    void processKeyboard(bool forward, bool backward, bool left, bool right, bool up, bool down, float deltaTime);
 
     void processMouse(float xOffset, float yOffset);
 
