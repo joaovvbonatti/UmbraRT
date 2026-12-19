@@ -1,9 +1,61 @@
 #include "renderer/Shader.h"
 
 #include <fstream>
-#include <iostream>
+#include <stdexcept>
 #include <sstream>
+#include <vector>
 #include <glad/gl.h>
+
+namespace {
+std::string shaderInfoLog(GLuint shader) {
+    GLint logLength = 0;
+    glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &logLength);
+    if (logLength <= 1)
+        return {};
+
+    std::vector<char> log(static_cast<size_t>(logLength));
+    GLsizei written = 0;
+    glGetShaderInfoLog(shader, logLength, &written, log.data());
+    return std::string(log.data(), static_cast<size_t>(written));
+}
+
+std::string programInfoLog(GLuint program) {
+    GLint logLength = 0;
+    glGetProgramiv(program, GL_INFO_LOG_LENGTH, &logLength);
+    if (logLength <= 1)
+        return {};
+
+    std::vector<char> log(static_cast<size_t>(logLength));
+    GLsizei written = 0;
+    glGetProgramInfoLog(program, logLength, &written, log.data());
+    return std::string(log.data(), static_cast<size_t>(written));
+}
+
+GLuint compileShader(GLenum type, const std::string& path, const std::string& source) {
+    const GLuint shader = glCreateShader(type);
+    if (shader == 0)
+        throw std::runtime_error("Failed to create shader: " + path);
+
+    const char* sourceText = source.c_str();
+    glShaderSource(shader, 1, &sourceText, nullptr);
+    glCompileShader(shader);
+
+    GLint success = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
+    if (success == GL_TRUE)
+        return shader;
+
+    const std::string log = shaderInfoLog(shader);
+    glDeleteShader(shader);
+    throw std::runtime_error("Failed to compile shader '" + path + "':\n" + log);
+}
+
+void bindUniformBlockIfPresent(GLuint program, const char* name, GLuint binding) {
+    const GLuint block = glGetUniformBlockIndex(program, name);
+    if (block != GL_INVALID_INDEX)
+        glUniformBlockBinding(program, block, binding);
+}
+}
 
 std::string Shader::readFile(const std::string& path) {
     std::ifstream file(path);
@@ -15,7 +67,6 @@ std::string Shader::readFile(const std::string& path) {
     std::stringstream buffer;
     buffer << file.rdbuf();
 
-    std::cout << "Shader file read successfully." << std::endl;
     return buffer.str();
 }
 
@@ -23,51 +74,43 @@ Shader::Shader(const std::string& vertex_path, const std::string& fragment_path)
     std::string vertexCode = readFile(vertex_path);
     std::string fragmentCode = readFile(fragment_path);
 
-    const char* vertex_source = vertexCode.c_str();
-    const char* fragment_source = fragmentCode.c_str();
+    GLuint vertexShader = compileShader(GL_VERTEX_SHADER, vertex_path, vertexCode);
+    GLuint fragmentShader = 0;
+    GLuint program = 0;
 
-    //Vertex shader
-    unsigned int vertexShader = glCreateShader(GL_VERTEX_SHADER);
-    glShaderSource(vertexShader, 1, &vertex_source, nullptr);
-    glCompileShader(vertexShader);
+    try {
+        fragmentShader = compileShader(GL_FRAGMENT_SHADER, fragment_path, fragmentCode);
+        program = glCreateProgram();
+        if (program == 0)
+            throw std::runtime_error("Failed to create shader program for '" + vertex_path +
+                "' and '" + fragment_path + "'");
 
-    //Fragment shader
-    unsigned int fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
-    glShaderSource(fragmentShader, 1, &fragment_source, nullptr);
-    glCompileShader(fragmentShader);
+        glAttachShader(program, vertexShader);
+        glAttachShader(program, fragmentShader);
+        glLinkProgram(program);
 
-    GLint success;
-    glGetShaderiv(fragmentShader, GL_COMPILE_STATUS, &success);
+        GLint success = GL_FALSE;
+        glGetProgramiv(program, GL_LINK_STATUS, &success);
+        if (success != GL_TRUE) {
+            throw std::runtime_error("Failed to link shaders '" + vertex_path + "' and '" +
+                fragment_path + "':\n" + programInfoLog(program));
+        }
 
-    if (!success)
-    {
-        GLint logLength = 0;
-        glGetShaderiv(fragmentShader, GL_INFO_LOG_LENGTH, &logLength);
+        bindUniformBlockIfPresent(program, "SphereBuffer", 0);
+        bindUniformBlockIfPresent(program, "BoxBuffer", 1);
+        bindUniformBlockIfPresent(program, "PlaneBuffer", 2);
+        bindUniformBlockIfPresent(program, "TriangleBuffer", 3);
 
-        std::vector<char> log(logLength);
-
-        glGetShaderInfoLog(fragmentShader, logLength, nullptr, log.data());
-
-        std::cerr << log.data();
+        id = program;
+        program = 0;
+    } catch (...) {
+        if (program != 0)
+            glDeleteProgram(program);
+        glDeleteShader(vertexShader);
+        if (fragmentShader != 0)
+            glDeleteShader(fragmentShader);
+        throw;
     }
-
-    //Compiling and linking
-    id = glCreateProgram();
-
-    glAttachShader(id, vertexShader);
-    glAttachShader(id, fragmentShader);
-
-    glLinkProgram(id);
-
-    GLuint sphereBlock = glGetUniformBlockIndex(id, "SphereBuffer");
-    GLuint boxBlock    = glGetUniformBlockIndex(id, "BoxBuffer");
-    GLuint planeBlock = glGetUniformBlockIndex(id, "PlaneBuffer");
-    GLuint triangleBlock = glGetUniformBlockIndex(id, "TriangleBuffer");
-
-    glUniformBlockBinding(id, sphereBlock, 0);
-    glUniformBlockBinding(id, boxBlock, 1);
-    glUniformBlockBinding(id, planeBlock, 2);
-    glUniformBlockBinding(id, triangleBlock, 3);
 
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);

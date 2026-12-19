@@ -4,7 +4,7 @@
 
 class Shader {
 public:
-    unsigned int id;
+    unsigned int id = 0;
 
     Shader(const std::string& vertex_path, const std::string& fragment_path);
 
