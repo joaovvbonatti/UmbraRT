@@ -14,6 +14,10 @@ Renderer::~Renderer() {
 }
 
 void Renderer::render(Scene& scene) {
+    if (computeMode) {
+        renderTexture = computePass.execute(viewportWidth, viewportHeight);
+        return;
+    }
     if (!hasLastCamera || scene.camera != lastCamera) {
         lastCamera = scene.camera;
         hasLastCamera = true;
@@ -35,6 +39,13 @@ void Renderer::render(Scene& scene) {
 
     renderTexture = inputTexture;
     ++frameCount;
+}
+
+void Renderer::setComputeMode(bool enabled) {
+    if (computeMode == enabled)
+        return;
+    computeMode = enabled;
+    resetAccumulation();
 }
 
 void Renderer::setViewportSize(int width, int height) {

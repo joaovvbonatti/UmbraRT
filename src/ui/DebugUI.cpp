@@ -63,6 +63,9 @@ bool DebugUI::drawRenderPanel(Renderer &renderer) {
     ImGui::Text("Frame Time: %.3f ms", 1000.0f / ImGui::GetIO().Framerate);
     ImGui::Text("Viewport width: %i", renderer.viewportWidth);
     ImGui::Text("Viewport height: %i", renderer.viewportHeight);
+    bool computeMode = renderer.isComputeMode();
+    if (ImGui::Checkbox("Compute shader demo", &computeMode))
+        renderer.setComputeMode(computeMode);
     ImGui::End();
 
     return false;

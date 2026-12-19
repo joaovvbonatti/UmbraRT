@@ -2,6 +2,7 @@
 
 #include "renderer/AccumulationBuffer.h"
 #include "renderer/RenderPass.h"
+#include "renderer/ComputePass.h"
 #include "glad/gl.h"
 #include <memory>
 #include <vector>
@@ -14,6 +15,8 @@ public:
 
     GLuint getRenderTexture() const { return renderTexture; }
     void setViewportSize(int width, int height);
+    void setComputeMode(bool enabled);
+    bool isComputeMode() const { return computeMode; }
     int viewportWidth = 1;
     int viewportHeight = 1;
 
@@ -24,6 +27,8 @@ private:
     int frameCount = 0;
     GLuint renderTexture = 0;
     AccumulationBuffer accumulation;
+    ComputePass computePass;
+    bool computeMode = false;
     Camera lastCamera{};
     bool hasLastCamera = false;
     std::vector<std::unique_ptr<RenderPass>> passes;

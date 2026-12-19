@@ -22,7 +22,7 @@ UmbraRT is a C++/OpenGL renderer that traces rays directly on the GPU to produce
 |-----------------------------------------------------------------|---|
 | C++20                                                           | Main language |
 | CMake ≥ 4.2                                                     | Build system |
-| OpenGL 3.3                                                      | Graphics API |
+| OpenGL 4.6 Core                                                 | Graphics API |
 | [GLFW](https://www.glfw.org/)                                   | Window and OpenGL context creation |
 | [GLAD](https://glad.dav1d.de/)                                  | OpenGL function loading |
 | [GLM](https://github.com/g-truc/glm)                            | Vector/matrix math |
@@ -57,6 +57,7 @@ cmake --build build
 
 > During the build, CMake automatically copies the `shaders/` and `assets/` folders next to the executable, so there's no need to move them manually.
 
+
 ## Controls
 
 - WASD and mouse: move camera
@@ -64,7 +65,6 @@ cmake --build build
 
 ##  Roadmap
 
-- Update project to OpenGL 4.3
 - Rewrite the implementation using compute shaders
 - BVH
 - More primitives (cylinders, toroids, etc)

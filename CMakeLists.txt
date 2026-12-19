@@ -26,6 +26,7 @@ add_executable(UmbraRT
         src/renderer/RenderPass.h
         src/renderer/RayTracingPass.h src/renderer/RayTracingPass.cpp
         src/renderer/PresentPass.h src/renderer/PresentPass.cpp
+        src/renderer/ComputePass.h src/renderer/ComputePass.cpp
         src/renderer/AccumulationBuffer.h src/renderer/AccumulationBuffer.cpp
         src/renderer/TriangleBuffer.h src/renderer/TriangleBuffer.cpp
         src/ui/DebugUI.h src/ui/DebugUI.cpp
