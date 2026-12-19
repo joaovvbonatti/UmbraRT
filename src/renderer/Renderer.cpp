@@ -14,6 +14,9 @@ Renderer::~Renderer() {
 }
 
 void Renderer::render(Camera& camera, Scene& scene) {
+    if (scene.isDirty())
+        resetAccumulation();
+
     accumulation.resize(viewportWidth, viewportHeight);
     if (accumulation.cameraChanged(camera)) {
         frameCount = 0;

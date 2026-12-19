@@ -42,6 +42,27 @@ bool drawBoxEditor(Box& box) {
         changed |= ImGui::DragFloat("Roughness", &box.material.roughness, 0.01f, 0.0f, 1.0f);
     return changed;
 }
+
+bool drawPlaneEditor(Plane& plane) {
+    bool changed = false;
+    changed |= ImGui::DragFloat3("Point", glm::value_ptr(plane.point), 0.1f);
+    changed |= ImGui::DragFloat3("Normal", glm::value_ptr(plane.normal), 0.01f);
+    changed |= ImGui::ColorEdit3("Albedo", glm::value_ptr(plane.material.albedo));
+    changed |= ImGui::DragFloat("Emission", &plane.material.emission, 0.1f, 0.0f, FLT_MAX);
+
+    int material = static_cast<int>(plane.material.type);
+    if (ImGui::Combo("Material", &material, Material::names, IM_ARRAYSIZE(Material::names))) {
+        plane.material.type = static_cast<Material::MaterialType>(material);
+        changed = true;
+    }
+
+    if (material == Material::METAL)
+        changed |= ImGui::DragFloat("Roughness", &plane.material.roughness, 0.01f, 0.0f, 1.0f);
+    else if (material == Material::DIELECTRIC)
+        changed |= ImGui::DragFloat("Index of refraction", &plane.material.ior, 0.01f, 1.0f, FLT_MAX);
+
+    return changed;
+}
 }
 
 bool SceneEditorPanel::draw(Scene& scene) {
@@ -65,35 +86,112 @@ bool SceneEditorPanel::draw(Scene& scene) {
             changed = true;
         }
 
+        if (ImGui::MenuItem("Plane")) {
+            Plane plane;
+            plane.point = glm::vec3(0.0f);
+            plane.normal = glm::vec3(0.0f, 1.0f, 0.0f);
+            plane.material = Material(Material::DIFFUSE, glm::vec3(0.8f), 0.0f, 0.0f, 0.0f);
+            scene.planes.push_back(plane);
+            changed = true;
+        }
+
         ImGui::EndPopup();
     }
 
     if (ImGui::CollapsingHeader("Spheres")) {
-        for (int i = 0; i < scene.spheres.size(); i++) {
+        for (size_t i = 0; i < scene.spheres.size();) {
             ImGui::PushID("Sphere");
             ImGui::PushID(i);
             if (ImGui::Selectable(("Sphere " + std::to_string(i)).c_str()))
                 ImGui::OpenPopup("EditObject");
 
+            bool remove = false;
             if (ImGui::BeginPopup("EditObject")) {
                 changed |= drawSphereEditor(scene.spheres[i]);
+                remove = ImGui::Button("Remove");
                 ImGui::EndPopup();
+            }
+            ImGui::PopID();
+            ImGui::PopID();
+            if (remove) {
+                scene.spheres.erase(scene.spheres.begin() + i);
+                changed = true;
+            } else {
+                ++i;
+            }
+        }
+    }
+
+    if (ImGui::CollapsingHeader("Boxes")) {
+        for (size_t i = 0; i < scene.boxes.size();) {
+            ImGui::PushID("Box");
+            ImGui::PushID(i);
+            if (ImGui::Selectable(("Box " + std::to_string(i)).c_str()))
+                ImGui::OpenPopup("EditObject");
+
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawBoxEditor(scene.boxes[i]);
+                remove = ImGui::Button("Remove");
+                ImGui::EndPopup();
+            }
+            ImGui::PopID();
+            ImGui::PopID();
+            if (remove) {
+                scene.boxes.erase(scene.boxes.begin() + i);
+                changed = true;
+            } else {
+                ++i;
+            }
+        }
+    }
+
+    if (ImGui::CollapsingHeader("Planes")) {
+        for (size_t i = 0; i < scene.planes.size(); ++i) {
+            ImGui::PushID("Plane");
+            ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Plane " + std::to_string(i)).c_str()))
+                ImGui::OpenPopup("EditObject");
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawPlaneEditor(scene.planes[i]);
+                const bool remove = ImGui::Button("Remove");
+                ImGui::EndPopup();
+                if (remove) {
+                scene.planes.erase(scene.planes.begin() + i);
+                changed = true;
+                ImGui::PopID();
+                ImGui::PopID();
+                break;
+                }
             }
             ImGui::PopID();
             ImGui::PopID();
         }
     }
 
-    if (ImGui::CollapsingHeader("Boxes")) {
-        for (int i = 0; i < scene.boxes.size(); i++) {
-            ImGui::PushID("Box");
-            ImGui::PushID(i);
-            if (ImGui::Selectable(("Box " + std::to_string(i)).c_str()))
+    if (ImGui::CollapsingHeader("Models")) {
+        for (size_t i = 0; i < scene.models.size(); ++i) {
+            ImGui::PushID("Model");
+            ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Model " + std::to_string(i)).c_str()))
                 ImGui::OpenPopup("EditObject");
-
             if (ImGui::BeginPopup("EditObject")) {
-                changed |= drawBoxEditor(scene.boxes[i]);
+                glm::vec3 position(scene.models[i].transform[3]);
+                if (ImGui::DragFloat3("Position", glm::value_ptr(position), 0.1f)) {
+                    scene.models[i].transform[3] = glm::vec4(position, 1.0f);
+                    changed = true;
+                    scene.buildTriangles();
+                }
+                const bool remove = ImGui::Button("Remove");
                 ImGui::EndPopup();
+                if (remove) {
+                    scene.models.erase(scene.models.begin() + i);
+                    scene.buildTriangles();
+                    changed = true;
+                    ImGui::PopID();
+                    ImGui::PopID();
+                    break;
+                }
             }
             ImGui::PopID();
             ImGui::PopID();
