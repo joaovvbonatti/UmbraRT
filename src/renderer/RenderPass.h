@@ -1,12 +1,10 @@
 #pragma once
 
-#include "core/Camera.h"
 #include "glad/gl.h"
 #include "renderer/AccumulationBuffer.h"
 #include "scene/Scene.h"
 
 struct RenderContext {
-    Camera& camera;
     Scene& scene;
     AccumulationBuffer& accumulation;
     GLuint fullscreenVAO;

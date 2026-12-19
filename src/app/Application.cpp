@@ -4,13 +4,14 @@
 
 Application::Application()
     : window(1600, 900),
-      input(window.getHandle(), camera),
+      scene(floatingGridScene(42)),
+      input(window.getHandle(), scene.camera),
       ui(window.getHandle()),
       lastFrame(static_cast<float>(glfwGetTime())),
-      renderer(),
-      scene(floatingGridScene(42)) {
-    camera.position = glm::vec3(-10.0f, 5.0f, 0.0f);
-    camera.yaw = 0.0f;
+      renderer() {
+    scene.camera.position = glm::vec3(-10.0f, 5.0f, 0.0f);
+    scene.camera.yaw = 0.0f;
+    scene.camera.updateVectors();
 }
 
 int Application::run() {
@@ -21,20 +22,14 @@ int Application::run() {
 
         input.update(deltaTime);
 
-        renderer.render(camera, scene);
-
-        bool changed = false;
+        renderer.render(scene);
 
         ui.beginFrame();
-        changed |= ui.drawCameraPanel(camera);
-        changed |= ui.drawSceneEditorPanel(scene);
-        changed |= ui.drawRenderPanel(renderer);
+        ui.drawCameraPanel(scene.camera);
+        ui.drawSceneEditorPanel(scene);
+        ui.drawRenderPanel(renderer);
         ui.drawViewport(renderer);
         ui.endFrame();
-
-        if (changed) {
-            renderer.resetAccumulation();
-        }
 
         window.swapBuffers();
         window.pollEvents();

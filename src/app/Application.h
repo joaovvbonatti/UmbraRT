@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/Camera.h"
+#include "scene/Camera.h"
 #include "platform/Input.h"
 #include "platform/Window.h"
 #include "renderer/Renderer.h"
@@ -15,10 +15,9 @@ public:
 
 private:
     Window window;
-    Camera camera;
+    Scene scene;
     Input input;
     DebugUI ui;
     float lastFrame;
     Renderer renderer;
-    Scene scene;
 };

@@ -77,21 +77,6 @@ void AccumulationBuffer::nextSample() {
     sampleCount++;
 }
 
-bool AccumulationBuffer::cameraChanged(const Camera &camera) {
-    if (!hasLastCamera) {
-        lastCamera = camera;
-        hasLastCamera = true;
-        return false;
-    }
-
-    if (camera != lastCamera) {
-        lastCamera = camera;
-        return true;
-    }
-
-    return false;
-}
-
 void AccumulationBuffer::destroy() {
     if (textureID != 0) {
         glDeleteTextures(1, &textureID);

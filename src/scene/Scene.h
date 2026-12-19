@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include "scene/Camera.h"
 
 #include "scene/primitives/Box.h"
 #include "scene/primitives/Plane.h"
@@ -10,6 +11,7 @@
 
 class Scene {
 public:
+    Camera camera;
     std::vector<Sphere> spheres;
     std::vector<Box> boxes;
     std::vector<Plane> planes;

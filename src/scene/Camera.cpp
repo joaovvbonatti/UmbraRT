@@ -1,4 +1,4 @@
-#include "core/Camera.h"
+#include "scene/Camera.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 

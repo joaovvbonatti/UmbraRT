@@ -100,11 +100,11 @@ GLuint RayTracingPass::execute(RenderContext& context, GLuint) {
     }
 
     shader.setVec2("uResolution", glm::vec2(context.width, context.height));
-    shader.setVec3("uCameraPosition", context.camera.position);
-    shader.setVec3("uCameraForward", context.camera.forward);
-    shader.setVec3("uCameraRight", context.camera.right);
-    shader.setVec3("uCameraUp", context.camera.up);
-    shader.setFloat("uCameraFov", context.camera.fov);
+    shader.setVec3("uCameraPosition", context.scene.camera.position);
+    shader.setVec3("uCameraForward", context.scene.camera.forward);
+    shader.setVec3("uCameraRight", context.scene.camera.right);
+    shader.setVec3("uCameraUp", context.scene.camera.up);
+    shader.setFloat("uCameraFov", context.scene.camera.fov);
     shader.setInt("uFrame", context.frameIndex);
 
     glEnable(GL_BLEND);

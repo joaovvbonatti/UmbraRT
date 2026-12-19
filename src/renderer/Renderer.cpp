@@ -13,18 +13,19 @@ Renderer::~Renderer() {
     glDeleteVertexArrays(1, &VAO);
 }
 
-void Renderer::render(Camera& camera, Scene& scene) {
+void Renderer::render(Scene& scene) {
+    if (!hasLastCamera || scene.camera != lastCamera) {
+        lastCamera = scene.camera;
+        hasLastCamera = true;
+        scene.markDirty();
+    }
     if (scene.isDirty())
         resetAccumulation();
 
     accumulation.resize(viewportWidth, viewportHeight);
-    if (accumulation.cameraChanged(camera)) {
-        frameCount = 0;
-        accumulation.reset();
-    }
 
     RenderContext context{
-        camera, scene, accumulation, VAO,
+        scene, accumulation, VAO,
         viewportWidth, viewportHeight, frameCount
     };
 

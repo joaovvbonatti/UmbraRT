@@ -1,5 +1,4 @@
 #pragma once
-#include "core/Camera.h"
 #include "glad/gl.h"
 
 class AccumulationBuffer {
@@ -12,7 +11,6 @@ public:
 
     void nextSample();
 
-    bool cameraChanged(const Camera& camera);
 
     GLuint texture() const { return textureID; };
     GLuint framebuffer() const { return FBO; };
@@ -31,6 +29,4 @@ private:
 
     int sampleCount = 0;
 
-    Camera lastCamera{};
-    bool hasLastCamera = false;
 };

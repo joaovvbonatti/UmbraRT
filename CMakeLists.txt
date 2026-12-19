@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_executable(UmbraRT
         src/app/main.cpp
         src/app/Application.h src/app/Application.cpp
-        src/core/Camera.h src/core/Camera.cpp
+        src/scene/Camera.h src/scene/Camera.cpp
         src/platform/Input.h src/platform/Input.cpp
         src/platform/Window.h src/platform/Window.cpp
         src/scene/Scene.h src/scene/Scene.cpp

@@ -10,7 +10,7 @@ class Renderer {
 public:
     Renderer();
     ~Renderer();
-    void render(Camera& camera, Scene& scene);
+    void render(Scene& scene);
 
     GLuint getRenderTexture() const { return renderTexture; }
     void setViewportSize(int width, int height);
@@ -24,5 +24,7 @@ private:
     int frameCount = 0;
     GLuint renderTexture = 0;
     AccumulationBuffer accumulation;
+    Camera lastCamera{};
+    bool hasLastCamera = false;
     std::vector<std::unique_ptr<RenderPass>> passes;
 };

@@ -1,5 +1,5 @@
 #pragma once
-#include "core/Camera.h"
+#include "scene/Camera.h"
 #include "renderer/Renderer.h"
 #include "ui/SceneEditorPanel.h"
 #include "scene/Scene.h"
