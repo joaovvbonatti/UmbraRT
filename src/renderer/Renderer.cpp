@@ -14,14 +14,20 @@ Renderer::~Renderer() {
 }
 
 void Renderer::render(Scene& scene) {
-    if (computeMode) {
-        renderTexture = computePass.execute(viewportWidth, viewportHeight);
-        return;
-    }
     if (!hasLastCamera || scene.camera != lastCamera) {
         lastCamera = scene.camera;
         hasLastCamera = true;
         scene.markDirty();
+    }
+    if (hasLastRenderMode && lastRenderModeWasCompute != computeMode)
+        scene.markDirty();
+    hasLastRenderMode = true;
+    lastRenderModeWasCompute = computeMode;
+
+    if (computeMode) {
+        renderTexture = computePass.execute(scene, viewportWidth, viewportHeight);
+        scene.markClean();
+        return;
     }
     if (scene.isDirty())
         resetAccumulation();
@@ -38,6 +44,7 @@ void Renderer::render(Scene& scene) {
         inputTexture = pass->execute(context, inputTexture);
 
     renderTexture = inputTexture;
+    scene.markClean();
     ++frameCount;
 }
 

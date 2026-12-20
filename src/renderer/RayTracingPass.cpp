@@ -96,7 +96,6 @@ GLuint RayTracingPass::execute(RenderContext& context, GLuint) {
         shader.setFloat("uSkyIntensity", context.scene.skyIntensity);
         shader.setInt("uPlaneCount", context.scene.planes.size());
         shader.setInt("uTriangleCount", context.scene.triangles.size());
-        context.scene.markClean();
     }
 
     shader.setVec2("uResolution", glm::vec2(context.width, context.height));

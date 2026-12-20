@@ -31,5 +31,7 @@ private:
     bool computeMode = false;
     Camera lastCamera{};
     bool hasLastCamera = false;
+    bool hasLastRenderMode = false;
+    bool lastRenderModeWasCompute = false;
     std::vector<std::unique_ptr<RenderPass>> passes;
 };

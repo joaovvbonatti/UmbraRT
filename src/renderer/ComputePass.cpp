@@ -1,5 +1,6 @@
 #include "renderer/ComputePass.h"
 
+#include <glm/vec4.hpp>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -35,9 +36,50 @@ std::string programLog(GLuint program) {
     glGetProgramInfoLog(program, length, &written, log.data());
     return {log.data(), static_cast<size_t>(written)};
 }
+
+struct GpuSphere {
+    glm::vec4 positionRadius;
+    glm::vec4 albedoEmission;
+    glm::vec4 materialProperties;
+};
+
+struct GpuBox {
+    glm::vec4 min;
+    glm::vec4 max;
+    glm::vec4 albedoEmission;
+    glm::vec4 materialProperties;
+};
+
+struct GpuPlane {
+    glm::vec4 point;
+    glm::vec4 normal;
+    glm::vec4 albedoEmission;
+    glm::vec4 materialProperties;
+};
+
+struct GpuTriangle {
+    glm::vec4 v0;
+    glm::vec4 v1;
+    glm::vec4 v2;
+    glm::vec4 n0;
+    glm::vec4 n1;
+    glm::vec4 n2;
+};
+
+template<typename T>
+void uploadBuffer(GLuint buffer, GLuint binding, const std::vector<T>& values) {
+    const T empty{};
+    const void* data = values.empty() ? static_cast<const void*>(&empty)
+                                      : static_cast<const void*>(values.data());
+    const size_t count = values.empty() ? 1 : values.size();
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffer);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, static_cast<GLsizeiptr>(count * sizeof(T)), data, GL_DYNAMIC_DRAW);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, binding, buffer);
+}
 }
 
 ComputePass::ComputePass() {
+    glGenBuffers(4, sceneBuffers);
     const std::string source = readFile("shaders/compute.comp");
     const GLuint shader = glCreateShader(GL_COMPUTE_SHADER);
     const char* sourceText = source.c_str();
@@ -72,6 +114,49 @@ ComputePass::~ComputePass() {
         glDeleteProgram(program);
     if (texture != 0)
         glDeleteTextures(1, &texture);
+    glDeleteBuffers(4, sceneBuffers);
+}
+
+void ComputePass::uploadScene(const Scene& scene) {
+    std::vector<GpuSphere> spheres;
+    spheres.reserve(scene.spheres.size());
+    for (const Sphere& sphere : scene.spheres) {
+        spheres.push_back({glm::vec4(sphere.position, sphere.radius),
+            glm::vec4(sphere.material.albedo, sphere.material.emission),
+            glm::vec4(sphere.material.type, sphere.material.roughness, sphere.material.ior, 0.0f)});
+    }
+
+    std::vector<GpuBox> boxes;
+    boxes.reserve(scene.boxes.size());
+    for (const Box& box : scene.boxes) {
+        const glm::vec3 halfSize = box.size * 0.5f;
+        boxes.push_back({glm::vec4(box.position - halfSize, 0.0f),
+            glm::vec4(box.position + halfSize, 0.0f),
+            glm::vec4(box.material.albedo, box.material.emission),
+            glm::vec4(box.material.type, box.material.roughness, box.material.ior, 0.0f)});
+    }
+
+    std::vector<GpuPlane> planes;
+    planes.reserve(scene.planes.size());
+    for (const Plane& plane : scene.planes) {
+        planes.push_back({glm::vec4(plane.point, 0.0f), glm::vec4(plane.normal, 0.0f),
+            glm::vec4(plane.material.albedo, plane.material.emission),
+            glm::vec4(plane.material.type, plane.material.roughness, plane.material.ior, 0.0f)});
+    }
+
+    std::vector<GpuTriangle> triangles;
+    triangles.reserve(scene.triangles.size());
+    for (const Triangle& triangle : scene.triangles) {
+        triangles.push_back({glm::vec4(triangle.v0, 1.0f), glm::vec4(triangle.v1, 1.0f),
+            glm::vec4(triangle.v2, 1.0f), glm::vec4(triangle.n0, 0.0f),
+            glm::vec4(triangle.n1, 0.0f), glm::vec4(triangle.n2, 0.0f)});
+    }
+
+    uploadBuffer(sceneBuffers[0], 0, spheres);
+    uploadBuffer(sceneBuffers[1], 1, boxes);
+    uploadBuffer(sceneBuffers[2], 2, planes);
+    uploadBuffer(sceneBuffers[3], 3, triangles);
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 }
 
 void ComputePass::resize(int newWidth, int newHeight) {
@@ -85,7 +170,7 @@ void ComputePass::resize(int newWidth, int newHeight) {
     height = newHeight;
     glGenTextures(1, &texture);
     glBindTexture(GL_TEXTURE_2D, texture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -93,16 +178,29 @@ void ComputePass::resize(int newWidth, int newHeight) {
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-GLuint ComputePass::execute(int newWidth, int newHeight) {
+GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     if (newWidth <= 0 || newHeight <= 0)
         return texture;
 
     resize(newWidth, newHeight);
+    if (scene.isDirty())
+        uploadScene(scene);
+
     glUseProgram(program);
-    glBindImageTexture(0, texture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
+    glBindImageTexture(0, texture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    glUniform2i(glGetUniformLocation(program, "uResolution"), width, height);
+    glUniform1i(glGetUniformLocation(program, "uSphereCount"), static_cast<GLint>(scene.spheres.size()));
+    glUniform1i(glGetUniformLocation(program, "uBoxCount"), static_cast<GLint>(scene.boxes.size()));
+    glUniform1i(glGetUniformLocation(program, "uPlaneCount"), static_cast<GLint>(scene.planes.size()));
+    glUniform1i(glGetUniformLocation(program, "uTriangleCount"), static_cast<GLint>(scene.triangles.size()));
+    glUniform3f(glGetUniformLocation(program, "uCameraPosition"), scene.camera.position.x, scene.camera.position.y, scene.camera.position.z);
+    glUniform3f(glGetUniformLocation(program, "uCameraForward"), scene.camera.forward.x, scene.camera.forward.y, scene.camera.forward.z);
+    glUniform3f(glGetUniformLocation(program, "uCameraRight"), scene.camera.right.x, scene.camera.right.y, scene.camera.right.z);
+    glUniform3f(glGetUniformLocation(program, "uCameraUp"), scene.camera.up.x, scene.camera.up.y, scene.camera.up.z);
+    glUniform1f(glGetUniformLocation(program, "uCameraFov"), scene.camera.fov);
     glDispatchCompute((static_cast<GLuint>(width) + 15) / 16,
                       (static_cast<GLuint>(height) + 15) / 16, 1);
     glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT);
-    glBindImageTexture(0, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
+    glBindImageTexture(0, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     return texture;
 }

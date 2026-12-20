@@ -1,16 +1,154 @@
 #version 430 core
 
-layout (local_size_x = 16, local_size_y = 16) in;
-layout (rgba8, binding = 0) uniform writeonly image2D outputImage;
+layout(local_size_x = 16, local_size_y = 16) in;
+layout(rgba32f, binding = 0) uniform writeonly image2D outputImage;
+
+struct Sphere {
+    vec4 positionRadius;
+    vec4 albedoEmission;
+    vec4 materialProperties;
+};
+
+struct Box {
+    vec4 min;
+    vec4 max;
+    vec4 albedoEmission;
+    vec4 materialProperties;
+};
+
+struct Plane {
+    vec4 point;
+    vec4 normal;
+    vec4 albedoEmission;
+    vec4 materialProperties;
+};
+
+struct Triangle {
+    vec4 v0;
+    vec4 v1;
+    vec4 v2;
+    vec4 n0;
+    vec4 n1;
+    vec4 n2;
+};
+
+layout(std430, binding = 0) readonly buffer SphereBuffer { Sphere spheres[]; };
+layout(std430, binding = 1) readonly buffer BoxBuffer { Box boxes[]; };
+layout(std430, binding = 2) readonly buffer PlaneBuffer { Plane planes[]; };
+layout(std430, binding = 3) readonly buffer TriangleBuffer { Triangle triangles[]; };
+
+uniform ivec2 uResolution;
+uniform int uSphereCount;
+uniform int uBoxCount;
+uniform int uPlaneCount;
+uniform int uTriangleCount;
+uniform vec3 uCameraPosition;
+uniform vec3 uCameraForward;
+uniform vec3 uCameraRight;
+uniform vec3 uCameraUp;
+uniform float uCameraFov;
+
+const float EPSILON = 0.001;
+const vec3 TRIANGLE_ALBEDO = vec3(0.8);
+
+bool intersectSphere(vec3 origin, vec3 direction, Sphere sphere, out float t) {
+    vec3 oc = origin - sphere.positionRadius.xyz;
+    float a = dot(direction, direction);
+    float halfB = dot(oc, direction);
+    float c = dot(oc, oc) - sphere.positionRadius.w * sphere.positionRadius.w;
+    float discriminant = halfB * halfB - a * c;
+    if (discriminant < 0.0)
+        return false;
+
+    float root = sqrt(discriminant);
+    t = (-halfB - root) / a;
+    if (t <= EPSILON)
+        t = (-halfB + root) / a;
+    return t > EPSILON;
+}
+
+bool intersectPlane(vec3 origin, vec3 direction, Plane plane, out float t) {
+    float denominator = dot(direction, plane.normal.xyz);
+    if (abs(denominator) < 0.0001)
+        return false;
+    t = dot(plane.point.xyz - origin, plane.normal.xyz) / denominator;
+    return t > EPSILON;
+}
+
+bool intersectBox(vec3 origin, vec3 direction, Box box, out float t) {
+    vec3 inverseDirection = 1.0 / direction;
+    vec3 t0 = (box.min.xyz - origin) * inverseDirection;
+    vec3 t1 = (box.max.xyz - origin) * inverseDirection;
+    vec3 tMin = min(t0, t1);
+    vec3 tMax = max(t0, t1);
+    float nearT = max(max(tMin.x, tMin.y), tMin.z);
+    float farT = min(min(tMax.x, tMax.y), tMax.z);
+    if (nearT > farT || farT <= EPSILON)
+        return false;
+    t = nearT > EPSILON ? nearT : farT;
+    return true;
+}
+
+bool intersectTriangle(vec3 origin, vec3 direction, Triangle triangle, out float t) {
+    vec3 v0 = triangle.v0.xyz;
+    vec3 edge1 = triangle.v1.xyz - v0;
+    vec3 edge2 = triangle.v2.xyz - v0;
+    vec3 h = cross(direction, edge2);
+    float determinant = dot(edge1, h);
+    if (abs(determinant) < EPSILON)
+        return false;
+    float inverseDeterminant = 1.0 / determinant;
+    vec3 s = origin - v0;
+    float u = inverseDeterminant * dot(s, h);
+    if (u < 0.0 || u > 1.0)
+        return false;
+    vec3 q = cross(s, edge1);
+    float v = inverseDeterminant * dot(direction, q);
+    if (v < 0.0 || u + v > 1.0)
+        return false;
+    t = inverseDeterminant * dot(edge2, q);
+    return t > EPSILON;
+}
 
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 resolution = imageSize(outputImage);
-    if (pixel.x >= resolution.x || pixel.y >= resolution.y)
+    if (any(greaterThanEqual(pixel, uResolution)))
         return;
 
-    float t = resolution.x > 1 ? float(pixel.x) / float(resolution.x - 1) : 0.0;
-    vec3 leftColor = vec3(0.95, 0.12, 0.18);
-    vec3 rightColor = vec3(0.08, 0.32, 1.0);
-    imageStore(outputImage, pixel, vec4(mix(leftColor, rightColor, t), 1.0));
+    vec2 uv = (vec2(pixel) + vec2(0.5)) / vec2(uResolution);
+    uv = uv * 2.0 - 1.0;
+    uv.x *= float(uResolution.x) / float(uResolution.y);
+    float scale = tan(radians(uCameraFov * 0.5));
+    vec3 direction = normalize(uCameraForward + uv.x * scale * uCameraRight + uv.y * scale * uCameraUp);
+
+    float closestT = 1e30;
+    vec3 albedo = vec3(0.0);
+    float t;
+
+    for (int i = 0; i < uSphereCount; ++i) {
+        if (intersectSphere(uCameraPosition, direction, spheres[i], t) && t < closestT) {
+            closestT = t;
+            albedo = spheres[i].albedoEmission.xyz;
+        }
+    }
+    for (int i = 0; i < uPlaneCount; ++i) {
+        if (intersectPlane(uCameraPosition, direction, planes[i], t) && t < closestT) {
+            closestT = t;
+            albedo = planes[i].albedoEmission.xyz;
+        }
+    }
+    for (int i = 0; i < uBoxCount; ++i) {
+        if (intersectBox(uCameraPosition, direction, boxes[i], t) && t < closestT) {
+            closestT = t;
+            albedo = boxes[i].albedoEmission.xyz;
+        }
+    }
+    for (int i = 0; i < uTriangleCount; ++i) {
+        if (intersectTriangle(uCameraPosition, direction, triangles[i], t) && t < closestT) {
+            closestT = t;
+            albedo = TRIANGLE_ALBEDO;
+        }
+    }
+
+    imageStore(outputImage, pixel, vec4(albedo, 1.0));
 }

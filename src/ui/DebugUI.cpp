@@ -64,7 +64,7 @@ bool DebugUI::drawRenderPanel(Renderer &renderer) {
     ImGui::Text("Viewport width: %i", renderer.viewportWidth);
     ImGui::Text("Viewport height: %i", renderer.viewportHeight);
     bool computeMode = renderer.isComputeMode();
-    if (ImGui::Checkbox("Compute shader demo", &computeMode))
+    if (ImGui::Checkbox("Compute ray tracer", &computeMode))
         renderer.setComputeMode(computeMode);
     ImGui::End();
 
