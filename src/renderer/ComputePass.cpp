@@ -113,6 +113,8 @@ ComputePass::~ComputePass() {
     if (program != 0)
         glDeleteProgram(program);
     glDeleteTextures(2, accumulationTextures);
+    if (displayTexture != 0)
+        glDeleteTextures(1, &displayTexture);
     glDeleteBuffers(4, sceneBuffers);
 }
 
@@ -164,6 +166,10 @@ void ComputePass::resize(int newWidth, int newHeight) {
 
     if (accumulationTextures[0] != 0 || accumulationTextures[1] != 0)
         glDeleteTextures(2, accumulationTextures);
+    if (displayTexture != 0) {
+        glDeleteTextures(1, &displayTexture);
+        displayTexture = 0;
+    }
 
     width = newWidth;
     height = newHeight;
@@ -176,6 +182,13 @@ void ComputePass::resize(int newWidth, int newHeight) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
+    glGenTextures(1, &displayTexture);
+    glBindTexture(GL_TEXTURE_2D, displayTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindTexture(GL_TEXTURE_2D, 0);
     currentAccumulationIndex = 0;
     sampleCount = 0;
@@ -196,6 +209,7 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     const int outputIndex = 1 - currentAccumulationIndex;
     glBindImageTexture(0, accumulationTextures[outputIndex], 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     glBindImageTexture(1, accumulationTextures[currentAccumulationIndex], 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
+    glBindImageTexture(2, displayTexture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
     glUniform2i(glGetUniformLocation(program, "uResolution"), width, height);
     glUniform1i(glGetUniformLocation(program, "uSphereCount"), static_cast<GLint>(scene.spheres.size()));
     glUniform1i(glGetUniformLocation(program, "uBoxCount"), static_cast<GLint>(scene.boxes.size()));
@@ -213,7 +227,8 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
     glBindImageTexture(0, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     glBindImageTexture(1, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
+    glBindImageTexture(2, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
     currentAccumulationIndex = outputIndex;
     ++sampleCount;
-    return accumulationTextures[currentAccumulationIndex];
+    return displayTexture;
 }

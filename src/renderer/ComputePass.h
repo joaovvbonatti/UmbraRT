@@ -19,6 +19,7 @@ private:
 
     GLuint program = 0;
     GLuint accumulationTextures[2]{};
+    GLuint displayTexture = 0;
     GLuint sceneBuffers[4]{};
     int width = 0;
     int height = 0;
