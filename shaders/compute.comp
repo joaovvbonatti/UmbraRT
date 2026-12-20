@@ -51,6 +51,11 @@ uniform float uCameraFov;
 const float EPSILON = 0.001;
 const vec3 TRIANGLE_ALBEDO = vec3(0.8);
 
+struct Ray {
+    vec3 origin;
+    vec3 direction;
+};
+
 bool intersectSphere(vec3 origin, vec3 direction, Sphere sphere, out float t) {
     vec3 oc = origin - sphere.positionRadius.xyz;
     float a = dot(direction, direction);
@@ -110,45 +115,57 @@ bool intersectTriangle(vec3 origin, vec3 direction, Triangle triangle, out float
     return t > EPSILON;
 }
 
+Ray generatePrimaryRay(ivec2 pixel) {
+    vec2 uv = (vec2(pixel) + vec2(0.5)) / vec2(uResolution);
+    uv = uv * 2.0 - 1.0;
+    uv.x *= float(uResolution.x) / float(uResolution.y);
+    float scale = tan(radians(uCameraFov * 0.5));
+    Ray ray;
+    ray.origin = uCameraPosition;
+    ray.direction = normalize(uCameraForward + uv.x * scale * uCameraRight + uv.y * scale * uCameraUp);
+    return ray;
+}
+
+bool traceClosestHit(Ray ray, out vec3 hitAlbedo) {
+    float closestT = 1e30;
+    hitAlbedo = vec3(0.0);
+    float t;
+
+    for (int i = 0; i < uSphereCount; ++i) {
+        if (intersectSphere(ray.origin, ray.direction, spheres[i], t) && t < closestT) {
+            closestT = t;
+            hitAlbedo = spheres[i].albedoEmission.xyz;
+        }
+    }
+    for (int i = 0; i < uPlaneCount; ++i) {
+        if (intersectPlane(ray.origin, ray.direction, planes[i], t) && t < closestT) {
+            closestT = t;
+            hitAlbedo = planes[i].albedoEmission.xyz;
+        }
+    }
+    for (int i = 0; i < uBoxCount; ++i) {
+        if (intersectBox(ray.origin, ray.direction, boxes[i], t) && t < closestT) {
+            closestT = t;
+            hitAlbedo = boxes[i].albedoEmission.xyz;
+        }
+    }
+    for (int i = 0; i < uTriangleCount; ++i) {
+        if (intersectTriangle(ray.origin, ray.direction, triangles[i], t) && t < closestT) {
+            closestT = t;
+            hitAlbedo = TRIANGLE_ALBEDO;
+        }
+    }
+
+    return closestT < 1e30;
+}
+
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     if (any(greaterThanEqual(pixel, uResolution)))
         return;
 
-    vec2 uv = (vec2(pixel) + vec2(0.5)) / vec2(uResolution);
-    uv = uv * 2.0 - 1.0;
-    uv.x *= float(uResolution.x) / float(uResolution.y);
-    float scale = tan(radians(uCameraFov * 0.5));
-    vec3 direction = normalize(uCameraForward + uv.x * scale * uCameraRight + uv.y * scale * uCameraUp);
-
-    float closestT = 1e30;
-    vec3 albedo = vec3(0.0);
-    float t;
-
-    for (int i = 0; i < uSphereCount; ++i) {
-        if (intersectSphere(uCameraPosition, direction, spheres[i], t) && t < closestT) {
-            closestT = t;
-            albedo = spheres[i].albedoEmission.xyz;
-        }
-    }
-    for (int i = 0; i < uPlaneCount; ++i) {
-        if (intersectPlane(uCameraPosition, direction, planes[i], t) && t < closestT) {
-            closestT = t;
-            albedo = planes[i].albedoEmission.xyz;
-        }
-    }
-    for (int i = 0; i < uBoxCount; ++i) {
-        if (intersectBox(uCameraPosition, direction, boxes[i], t) && t < closestT) {
-            closestT = t;
-            albedo = boxes[i].albedoEmission.xyz;
-        }
-    }
-    for (int i = 0; i < uTriangleCount; ++i) {
-        if (intersectTriangle(uCameraPosition, direction, triangles[i], t) && t < closestT) {
-            closestT = t;
-            albedo = TRIANGLE_ALBEDO;
-        }
-    }
-
-    imageStore(outputImage, pixel, vec4(albedo, 1.0));
+    Ray ray = generatePrimaryRay(pixel);
+    vec3 hitAlbedo;
+    traceClosestHit(ray, hitAlbedo);
+    imageStore(outputImage, pixel, vec4(hitAlbedo, 1.0));
 }
