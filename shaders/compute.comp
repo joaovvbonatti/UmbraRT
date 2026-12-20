@@ -368,10 +368,11 @@ vec3 traceDiffusePath(Ray ray, inout uint rng) {
         if (!dielectric && diffuseBounceCount >= MAX_DIFFUSE_BOUNCES)
             break;
 
-        throughput *= hit.albedo;
         vec3 geometricNormal = normalize(hit.normal);
         vec3 orientedNormal = dot(ray.direction, geometricNormal) < 0.0
             ? geometricNormal : -geometricNormal;
+
+        throughput *= hit.albedo;
 
         if (hit.materialType == MATERIAL_METAL)
             ray.direction = sampleMetal(ray.direction, orientedNormal, hit.roughness, rng);
