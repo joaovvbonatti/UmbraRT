@@ -18,8 +18,10 @@ private:
     void uploadScene(const Scene& scene);
 
     GLuint program = 0;
-    GLuint texture = 0;
+    GLuint accumulationTextures[2]{};
     GLuint sceneBuffers[4]{};
     int width = 0;
     int height = 0;
+    int currentAccumulationIndex = 0;
+    int sampleCount = 0;
 };

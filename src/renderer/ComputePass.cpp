@@ -112,8 +112,7 @@ ComputePass::ComputePass() {
 ComputePass::~ComputePass() {
     if (program != 0)
         glDeleteProgram(program);
-    if (texture != 0)
-        glDeleteTextures(1, &texture);
+    glDeleteTextures(2, accumulationTextures);
     glDeleteBuffers(4, sceneBuffers);
 }
 
@@ -163,36 +162,47 @@ void ComputePass::resize(int newWidth, int newHeight) {
     if (width == newWidth && height == newHeight)
         return;
 
-    if (texture != 0)
-        glDeleteTextures(1, &texture);
+    if (accumulationTextures[0] != 0 || accumulationTextures[1] != 0)
+        glDeleteTextures(2, accumulationTextures);
 
     width = newWidth;
     height = newHeight;
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glGenTextures(2, accumulationTextures);
+    for (GLuint texture : accumulationTextures) {
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
     glBindTexture(GL_TEXTURE_2D, 0);
+    currentAccumulationIndex = 0;
+    sampleCount = 0;
 }
 
 GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     if (newWidth <= 0 || newHeight <= 0)
-        return texture;
+        return accumulationTextures[currentAccumulationIndex];
 
     resize(newWidth, newHeight);
-    if (scene.isDirty())
+    if (scene.isDirty()) {
         uploadScene(scene);
+        sampleCount = 0;
+        currentAccumulationIndex = 0;
+    }
 
     glUseProgram(program);
-    glBindImageTexture(0, texture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    const int outputIndex = 1 - currentAccumulationIndex;
+    glBindImageTexture(0, accumulationTextures[outputIndex], 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    glBindImageTexture(1, accumulationTextures[currentAccumulationIndex], 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
     glUniform2i(glGetUniformLocation(program, "uResolution"), width, height);
     glUniform1i(glGetUniformLocation(program, "uSphereCount"), static_cast<GLint>(scene.spheres.size()));
     glUniform1i(glGetUniformLocation(program, "uBoxCount"), static_cast<GLint>(scene.boxes.size()));
     glUniform1i(glGetUniformLocation(program, "uPlaneCount"), static_cast<GLint>(scene.planes.size()));
     glUniform1i(glGetUniformLocation(program, "uTriangleCount"), static_cast<GLint>(scene.triangles.size()));
+    glUniform1i(glGetUniformLocation(program, "uFrame"), sampleCount);
+    glUniform1i(glGetUniformLocation(program, "uSampleCount"), sampleCount + 1);
     glUniform3f(glGetUniformLocation(program, "uCameraPosition"), scene.camera.position.x, scene.camera.position.y, scene.camera.position.z);
     glUniform3f(glGetUniformLocation(program, "uCameraForward"), scene.camera.forward.x, scene.camera.forward.y, scene.camera.forward.z);
     glUniform3f(glGetUniformLocation(program, "uCameraRight"), scene.camera.right.x, scene.camera.right.y, scene.camera.right.z);
@@ -200,7 +210,10 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform1f(glGetUniformLocation(program, "uCameraFov"), scene.camera.fov);
     glDispatchCompute((static_cast<GLuint>(width) + 15) / 16,
                       (static_cast<GLuint>(height) + 15) / 16, 1);
-    glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT);
+    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
     glBindImageTexture(0, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
-    return texture;
+    glBindImageTexture(1, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
+    currentAccumulationIndex = outputIndex;
+    ++sampleCount;
+    return accumulationTextures[currentAccumulationIndex];
 }

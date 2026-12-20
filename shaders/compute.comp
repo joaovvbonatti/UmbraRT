@@ -2,6 +2,7 @@
 
 layout(local_size_x = 16, local_size_y = 16) in;
 layout(rgba32f, binding = 0) uniform writeonly image2D outputImage;
+layout(rgba32f, binding = 1) uniform readonly image2D previousAccumulation;
 
 struct Sphere {
     vec4 positionRadius;
@@ -42,6 +43,8 @@ uniform int uSphereCount;
 uniform int uBoxCount;
 uniform int uPlaneCount;
 uniform int uTriangleCount;
+uniform int uFrame;
+uniform int uSampleCount;
 uniform vec3 uCameraPosition;
 uniform vec3 uCameraForward;
 uniform vec3 uCameraRight;
@@ -207,8 +210,9 @@ bool intersectTriangle(Ray ray, Triangle triangle, out HitInfo result) {
     return true;
 }
 
-Ray generatePrimaryRay(ivec2 pixel) {
-    vec2 uv = (vec2(pixel) + vec2(0.5)) / vec2(uResolution);
+Ray generatePrimaryRay(ivec2 pixel, inout uint rng) {
+    vec2 jitter = vec2(random(rng), random(rng)) - 0.5;
+    vec2 uv = (vec2(pixel) + vec2(0.5) + jitter) / vec2(uResolution);
     uv = uv * 2.0 - 1.0;
     uv.x *= float(uResolution.x) / float(uResolution.y);
     float scale = tan(radians(uCameraFov * 0.5));
@@ -280,8 +284,7 @@ vec3 shadeDiffuse(HitInfo hit) {
     return hit.albedo * diffuse;
 }
 
-vec3 traceDiffusePath(Ray ray, ivec2 pixel) {
-    uint rng = uint(pixel.x) * 1973u + uint(pixel.y) * 9277u + 89173u;
+vec3 traceDiffusePath(Ray ray, inout uint rng) {
     vec3 throughput = vec3(1.0);
     vec3 radiance = vec3(0.0);
 
@@ -309,7 +312,15 @@ void main() {
     if (any(greaterThanEqual(pixel, uResolution)))
         return;
 
-    Ray ray = generatePrimaryRay(pixel);
-    vec3 color = traceDiffusePath(ray, pixel);
-    imageStore(outputImage, pixel, vec4(color, 1.0));
+    uint rng = uint(pixel.x) * 1973u + uint(pixel.y) * 9277u + uint(uFrame) * 89173u + 1u;
+    Ray ray = generatePrimaryRay(pixel, rng);
+    vec3 sampleRadiance = traceDiffusePath(ray, rng);
+
+    vec3 accumulatedRadiance = sampleRadiance;
+    if (uSampleCount > 1) {
+        vec3 previousRadiance = imageLoad(previousAccumulation, pixel).rgb;
+        accumulatedRadiance = previousRadiance +
+            (sampleRadiance - previousRadiance) / float(uSampleCount);
+    }
+    imageStore(outputImage, pixel, vec4(accumulatedRadiance, 1.0));
 }
