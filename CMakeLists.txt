@@ -74,6 +74,12 @@ add_custom_command(TARGET UmbraRT POST_BUILD
         $<TARGET_FILE_DIR:UmbraRT>/assets
 )
 
+# The compute shader is loaded from disk at runtime. Re-run the post-build
+# asset copy whenever it changes so the executable directory stays current.
+set_property(TARGET UmbraRT APPEND PROPERTY LINK_DEPENDS
+        ${CMAKE_SOURCE_DIR}/shaders/compute.comp
+)
+
 target_sources(UmbraRT PRIVATE
 
         external/imgui/imgui.cpp
