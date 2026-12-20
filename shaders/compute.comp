@@ -51,6 +51,9 @@ uniform vec3 uCameraForward;
 uniform vec3 uCameraRight;
 uniform vec3 uCameraUp;
 uniform float uCameraFov;
+uniform vec3 uSkyColor;
+uniform vec3 uSkyHorizon;
+uniform float uSkyIntensity;
 
 const float EPSILON = 0.001;
 const vec3 TRIANGLE_ALBEDO = vec3(0.8);
@@ -268,6 +271,12 @@ bool traceClosestHit(Ray ray, out HitInfo closestHit) {
     return closestHit.hit;
 }
 
+vec3 skyRadiance(vec3 direction) {
+    float height = max(direction.y, 0.0);
+    float blend = sqrt(height);
+    return mix(uSkyHorizon, uSkyColor, blend) * uSkyIntensity;
+}
+
 vec3 shadeDiffuse(HitInfo hit) {
     vec3 lightDirection = normalize(vec3(-0.5, 1.0, -0.35));
     vec3 normal = normalize(hit.normal);
@@ -292,8 +301,10 @@ vec3 traceDiffusePath(Ray ray, inout uint rng) {
     // The primary hit plus two diffuse continuation bounces.
     for (int depth = 0; depth <= MAX_DIFFUSE_BOUNCES; ++depth) {
         HitInfo hit;
-        if (!traceClosestHit(ray, hit))
+        if (!traceClosestHit(ray, hit)) {
+            radiance += throughput * skyRadiance(ray.direction);
             break;
+        }
 
         radiance += throughput * shadeDiffuse(hit);
         if (depth == MAX_DIFFUSE_BOUNCES)

@@ -222,6 +222,9 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform3f(glGetUniformLocation(program, "uCameraRight"), scene.camera.right.x, scene.camera.right.y, scene.camera.right.z);
     glUniform3f(glGetUniformLocation(program, "uCameraUp"), scene.camera.up.x, scene.camera.up.y, scene.camera.up.z);
     glUniform1f(glGetUniformLocation(program, "uCameraFov"), scene.camera.fov);
+    glUniform3f(glGetUniformLocation(program, "uSkyColor"), scene.skyColor.x, scene.skyColor.y, scene.skyColor.z);
+    glUniform3f(glGetUniformLocation(program, "uSkyHorizon"), scene.skyHorizon.x, scene.skyHorizon.y, scene.skyHorizon.z);
+    glUniform1f(glGetUniformLocation(program, "uSkyIntensity"), scene.skyIntensity);
     glDispatchCompute((static_cast<GLuint>(width) + 15) / 16,
                       (static_cast<GLuint>(height) + 15) / 16, 1);
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
