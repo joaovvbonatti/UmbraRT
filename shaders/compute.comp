@@ -239,7 +239,18 @@ bool traceClosestHit(Ray ray, out HitInfo closestHit) {
 
 vec3 shadeDiffuse(HitInfo hit) {
     vec3 lightDirection = normalize(vec3(-0.5, 1.0, -0.35));
-    float diffuse = max(dot(normalize(hit.normal), lightDirection), 0.0);
+    vec3 normal = normalize(hit.normal);
+    float diffuse = max(dot(normal, lightDirection), 0.0);
+    if (diffuse <= 0.0)
+        return vec3(0.0);
+
+    Ray shadowRay;
+    shadowRay.origin = hit.position + normal * (EPSILON * 2.0);
+    shadowRay.direction = lightDirection;
+    HitInfo blocker;
+    if (traceClosestHit(shadowRay, blocker))
+        diffuse = 0.0;
+
     return hit.albedo * diffuse;
 }
 
