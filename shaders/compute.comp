@@ -126,36 +126,53 @@ Ray generatePrimaryRay(ivec2 pixel) {
     return ray;
 }
 
-bool traceClosestHit(Ray ray, out vec3 hitAlbedo) {
-    float closestT = 1e30;
-    hitAlbedo = vec3(0.0);
+void traceSpheres(Ray ray, inout float closestT, inout vec3 hitAlbedo) {
     float t;
-
     for (int i = 0; i < uSphereCount; ++i) {
         if (intersectSphere(ray.origin, ray.direction, spheres[i], t) && t < closestT) {
             closestT = t;
             hitAlbedo = spheres[i].albedoEmission.xyz;
         }
     }
+}
+
+void tracePlanes(Ray ray, inout float closestT, inout vec3 hitAlbedo) {
+    float t;
     for (int i = 0; i < uPlaneCount; ++i) {
         if (intersectPlane(ray.origin, ray.direction, planes[i], t) && t < closestT) {
             closestT = t;
             hitAlbedo = planes[i].albedoEmission.xyz;
         }
     }
+}
+
+void traceBoxes(Ray ray, inout float closestT, inout vec3 hitAlbedo) {
+    float t;
     for (int i = 0; i < uBoxCount; ++i) {
         if (intersectBox(ray.origin, ray.direction, boxes[i], t) && t < closestT) {
             closestT = t;
             hitAlbedo = boxes[i].albedoEmission.xyz;
         }
     }
+}
+
+void traceTriangles(Ray ray, inout float closestT, inout vec3 hitAlbedo) {
+    float t;
     for (int i = 0; i < uTriangleCount; ++i) {
         if (intersectTriangle(ray.origin, ray.direction, triangles[i], t) && t < closestT) {
             closestT = t;
             hitAlbedo = TRIANGLE_ALBEDO;
         }
     }
+}
 
+bool traceClosestHit(Ray ray, out vec3 hitAlbedo) {
+    float closestT = 1e30;
+    hitAlbedo = vec3(0.0);
+    traceSpheres(ray, closestT, hitAlbedo);
+    tracePlanes(ray, closestT, hitAlbedo);
+    traceBoxes(ray, closestT, hitAlbedo);
+    traceTriangles(ray, closestT, hitAlbedo);
     return closestT < 1e30;
 }
 
