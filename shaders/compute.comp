@@ -50,6 +50,8 @@ uniform float uCameraFov;
 
 const float EPSILON = 0.001;
 const vec3 TRIANGLE_ALBEDO = vec3(0.8);
+const int MAX_DIFFUSE_BOUNCES = 2;
+const float PI = 3.14159265359;
 
 struct Ray {
     vec3 origin;
@@ -63,6 +65,30 @@ struct HitInfo {
     vec3 albedo;
     bool hit;
 };
+
+uint pcgHash(uint value) {
+    uint state = value * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+
+float random(inout uint state) {
+    state = pcgHash(state);
+    return float(state) / 4294967295.0;
+}
+
+vec3 sampleCosineHemisphere(vec3 normal, inout uint rng) {
+    float u1 = random(rng);
+    float u2 = random(rng);
+    float radius = sqrt(u1);
+    float angle = 2.0 * PI * u2;
+    vec3 localDirection = vec3(radius * cos(angle), radius * sin(angle), sqrt(1.0 - u1));
+
+    vec3 helper = abs(normal.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+    vec3 tangent = normalize(cross(helper, normal));
+    vec3 bitangent = cross(normal, tangent);
+    return normalize(tangent * localDirection.x + bitangent * localDirection.y + normal * localDirection.z);
+}
 
 bool intersectSphere(Ray ray, Sphere sphere, out HitInfo result) {
     vec3 origin = ray.origin;
@@ -254,13 +280,36 @@ vec3 shadeDiffuse(HitInfo hit) {
     return hit.albedo * diffuse;
 }
 
+vec3 traceDiffusePath(Ray ray, ivec2 pixel) {
+    uint rng = uint(pixel.x) * 1973u + uint(pixel.y) * 9277u + 89173u;
+    vec3 throughput = vec3(1.0);
+    vec3 radiance = vec3(0.0);
+
+    // The primary hit plus two diffuse continuation bounces.
+    for (int depth = 0; depth <= MAX_DIFFUSE_BOUNCES; ++depth) {
+        HitInfo hit;
+        if (!traceClosestHit(ray, hit))
+            break;
+
+        radiance += throughput * shadeDiffuse(hit);
+        if (depth == MAX_DIFFUSE_BOUNCES)
+            break;
+
+        throughput *= hit.albedo;
+        vec3 normal = normalize(hit.normal);
+        ray.origin = hit.position + normal * (EPSILON * 2.0);
+        ray.direction = sampleCosineHemisphere(normal, rng);
+    }
+
+    return radiance;
+}
+
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     if (any(greaterThanEqual(pixel, uResolution)))
         return;
 
     Ray ray = generatePrimaryRay(pixel);
-    HitInfo hit;
-    vec3 color = traceClosestHit(ray, hit) ? shadeDiffuse(hit) : vec3(0.0);
+    vec3 color = traceDiffusePath(ray, pixel);
     imageStore(outputImage, pixel, vec4(color, 1.0));
 }
