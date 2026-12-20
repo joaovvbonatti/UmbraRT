@@ -22,8 +22,10 @@ bool drawSphereEditor(Sphere& sphere) {
 
     if (material == Material::METAL)
         changed |= ImGui::DragFloat("Roughness", &sphere.material.roughness, 0.01f, 0.0f, FLT_MAX);
-    else if (material == Material::DIELECTRIC)
+    else if (material == Material::DIELECTRIC) {
+        changed |= ImGui::DragFloat("Roughness", &sphere.material.roughness, 0.01f, 0.0f, 1.0f);
         changed |= ImGui::DragFloat("Index of refraction", &sphere.material.ior, 0.01f, 1.0f, FLT_MAX);
+    }
     return changed;
 }
 
@@ -42,8 +44,10 @@ bool drawBoxEditor(Box& box) {
 
     if (material == Material::METAL)
         changed |= ImGui::DragFloat("Roughness", &box.material.roughness, 0.01f, 0.0f, 1.0f);
-    else if (material == Material::DIELECTRIC)
+    else if (material == Material::DIELECTRIC) {
+        changed |= ImGui::DragFloat("Roughness", &box.material.roughness, 0.01f, 0.0f, 1.0f);
         changed |= ImGui::DragFloat("Index of refraction", &box.material.ior, 0.01f, 1.0f, FLT_MAX);
+    }
     return changed;
 }
 
@@ -62,8 +66,10 @@ bool drawPlaneEditor(Plane& plane) {
 
     if (material == Material::METAL)
         changed |= ImGui::DragFloat("Roughness", &plane.material.roughness, 0.01f, 0.0f, 1.0f);
-    else if (material == Material::DIELECTRIC)
+    else if (material == Material::DIELECTRIC) {
+        changed |= ImGui::DragFloat("Roughness", &plane.material.roughness, 0.01f, 0.0f, 1.0f);
         changed |= ImGui::DragFloat("Index of refraction", &plane.material.ior, 0.01f, 1.0f, FLT_MAX);
+    }
 
     return changed;
 }

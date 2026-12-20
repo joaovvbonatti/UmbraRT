@@ -112,13 +112,17 @@ Scene floatingGridScene(int seed) {
                     (row - (rows - 1) * 0.5f) * spacing
                 );
                 constexpr float size = 0.6f;
-                const bool emissive = randomFloat(0.0f, 1.0f) < 0.05f;
+                const float materialRoll = randomFloat(0.0f, 1.0f);
+                const bool emissive = materialRoll < 0.05f;
+                const bool dielectric = materialRoll >= 0.05f && materialRoll < 0.20f;
+                const int materialType = emissive ? Material::DIFFUSE
+                    : dielectric ? Material::DIELECTRIC : Material::METAL;
                 const Material material(
-                    emissive ? Material::DIFFUSE : Material::METAL,
+                    materialType,
                     randomColor(),
-                    emissive ? 0.0f : 0.2f,
+                    materialType == Material::METAL ? 0.2f : 0.0f,
                     emissive ? 1.0f : 0.0f,
-                    0.0f
+                    1.5f
                 );
 
                 if (randomFloat(0.0f, 1.0f) < 0.5f) {

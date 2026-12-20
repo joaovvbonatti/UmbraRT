@@ -122,7 +122,7 @@ float dielectricReflectance(float cosine, float ior) {
     return r0 + (1.0 - r0) * pow(1.0 - cosine, 5.0);
 }
 
-vec3 sampleDielectric(vec3 incomingDirection, vec3 geometricNormal, float ior, inout uint rng) {
+vec3 sampleDielectric(vec3 incomingDirection, vec3 geometricNormal, float ior, float roughness, inout uint rng) {
     float safeIor = max(ior, 1.0);
     bool entering = dot(incomingDirection, geometricNormal) < 0.0;
     vec3 normal = entering ? geometricNormal : -geometricNormal;
@@ -131,9 +131,20 @@ vec3 sampleDielectric(vec3 incomingDirection, vec3 geometricNormal, float ior, i
     float sine = sqrt(max(0.0, 1.0 - cosine * cosine));
     bool totalInternalReflection = eta * sine > 1.0;
 
-    if (totalInternalReflection || random(rng) < dielectricReflectance(cosine, safeIor))
-        return normalize(reflect(incomingDirection, normal));
-    return normalize(refract(incomingDirection, normal, eta));
+    bool reflected = totalInternalReflection || random(rng) < dielectricReflectance(cosine, safeIor);
+    vec3 idealDirection = reflected
+        ? normalize(reflect(incomingDirection, normal))
+        : normalize(refract(incomingDirection, normal, eta));
+    float dielectricRoughness = clamp(roughness, 0.0, 1.0);
+    if (dielectricRoughness <= 0.0)
+        return idealDirection;
+
+    vec3 perturbation = sampleCosineHemisphere(idealDirection, rng);
+    vec3 roughDirection = normalize(mix(idealDirection, perturbation, dielectricRoughness));
+    bool staysOnCorrectSide = reflected
+        ? dot(roughDirection, normal) > 0.0
+        : dot(roughDirection, normal) < 0.0;
+    return staysOnCorrectSide ? roughDirection : idealDirection;
 }
 
 bool intersectSphere(Ray ray, Sphere sphere, out HitInfo result) {
@@ -365,7 +376,7 @@ vec3 traceDiffusePath(Ray ray, inout uint rng) {
         if (hit.materialType == MATERIAL_METAL)
             ray.direction = sampleMetal(ray.direction, orientedNormal, hit.roughness, rng);
         else if (hit.materialType == MATERIAL_DIELECTRIC)
-            ray.direction = sampleDielectric(ray.direction, geometricNormal, hit.ior, rng);
+            ray.direction = sampleDielectric(ray.direction, geometricNormal, hit.ior, hit.roughness, rng);
         else
             ray.direction = sampleCosineHemisphere(orientedNormal, rng);
         ray.origin = hit.position + ray.direction * (EPSILON * 2.0);
