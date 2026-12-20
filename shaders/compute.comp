@@ -56,7 +56,17 @@ struct Ray {
     vec3 direction;
 };
 
-bool intersectSphere(vec3 origin, vec3 direction, Sphere sphere, out float t) {
+struct HitInfo {
+    float t;
+    vec3 position;
+    vec3 normal;
+    vec3 albedo;
+    bool hit;
+};
+
+bool intersectSphere(Ray ray, Sphere sphere, out HitInfo result) {
+    vec3 origin = ray.origin;
+    vec3 direction = ray.direction;
     vec3 oc = origin - sphere.positionRadius.xyz;
     float a = dot(direction, direction);
     float halfB = dot(oc, direction);
@@ -66,21 +76,41 @@ bool intersectSphere(vec3 origin, vec3 direction, Sphere sphere, out float t) {
         return false;
 
     float root = sqrt(discriminant);
-    t = (-halfB - root) / a;
+    float t = (-halfB - root) / a;
     if (t <= EPSILON)
         t = (-halfB + root) / a;
-    return t > EPSILON;
+    if (t <= EPSILON)
+        return false;
+
+    result.t = t;
+    result.position = origin + direction * t;
+    result.normal = normalize(result.position - sphere.positionRadius.xyz);
+    result.albedo = sphere.albedoEmission.xyz;
+    result.hit = true;
+    return true;
 }
 
-bool intersectPlane(vec3 origin, vec3 direction, Plane plane, out float t) {
+bool intersectPlane(Ray ray, Plane plane, out HitInfo result) {
+    vec3 origin = ray.origin;
+    vec3 direction = ray.direction;
     float denominator = dot(direction, plane.normal.xyz);
     if (abs(denominator) < 0.0001)
         return false;
-    t = dot(plane.point.xyz - origin, plane.normal.xyz) / denominator;
-    return t > EPSILON;
+    float t = dot(plane.point.xyz - origin, plane.normal.xyz) / denominator;
+    if (t <= EPSILON)
+        return false;
+
+    result.t = t;
+    result.position = origin + direction * t;
+    result.normal = normalize(plane.normal.xyz);
+    result.albedo = plane.albedoEmission.xyz;
+    result.hit = true;
+    return true;
 }
 
-bool intersectBox(vec3 origin, vec3 direction, Box box, out float t) {
+bool intersectBox(Ray ray, Box box, out HitInfo result) {
+    vec3 origin = ray.origin;
+    vec3 direction = ray.direction;
     vec3 inverseDirection = 1.0 / direction;
     vec3 t0 = (box.min.xyz - origin) * inverseDirection;
     vec3 t1 = (box.max.xyz - origin) * inverseDirection;
@@ -90,11 +120,34 @@ bool intersectBox(vec3 origin, vec3 direction, Box box, out float t) {
     float farT = min(min(tMax.x, tMax.y), tMax.z);
     if (nearT > farT || farT <= EPSILON)
         return false;
-    t = nearT > EPSILON ? nearT : farT;
+    float t = nearT > EPSILON ? nearT : farT;
+    vec3 position = origin + direction * t;
+    vec3 normal;
+    const float normalEpsilon = 0.0001;
+    if (abs(position.x - box.min.x) < normalEpsilon)
+        normal = vec3(-1.0, 0.0, 0.0);
+    else if (abs(position.x - box.max.x) < normalEpsilon)
+        normal = vec3(1.0, 0.0, 0.0);
+    else if (abs(position.y - box.min.y) < normalEpsilon)
+        normal = vec3(0.0, -1.0, 0.0);
+    else if (abs(position.y - box.max.y) < normalEpsilon)
+        normal = vec3(0.0, 1.0, 0.0);
+    else if (abs(position.z - box.min.z) < normalEpsilon)
+        normal = vec3(0.0, 0.0, -1.0);
+    else
+        normal = vec3(0.0, 0.0, 1.0);
+
+    result.t = t;
+    result.position = position;
+    result.normal = normal;
+    result.albedo = box.albedoEmission.xyz;
+    result.hit = true;
     return true;
 }
 
-bool intersectTriangle(vec3 origin, vec3 direction, Triangle triangle, out float t) {
+bool intersectTriangle(Ray ray, Triangle triangle, out HitInfo result) {
+    vec3 origin = ray.origin;
+    vec3 direction = ray.direction;
     vec3 v0 = triangle.v0.xyz;
     vec3 edge1 = triangle.v1.xyz - v0;
     vec3 edge2 = triangle.v2.xyz - v0;
@@ -111,8 +164,21 @@ bool intersectTriangle(vec3 origin, vec3 direction, Triangle triangle, out float
     float v = inverseDeterminant * dot(direction, q);
     if (v < 0.0 || u + v > 1.0)
         return false;
-    t = inverseDeterminant * dot(edge2, q);
-    return t > EPSILON;
+    float t = inverseDeterminant * dot(edge2, q);
+    if (t <= EPSILON)
+        return false;
+
+    float w = 1.0 - u - v;
+    vec3 interpolatedNormal = triangle.n0.xyz * w + triangle.n1.xyz * u + triangle.n2.xyz * v;
+    if (dot(interpolatedNormal, interpolatedNormal) < EPSILON * EPSILON)
+        interpolatedNormal = cross(edge1, edge2);
+
+    result.t = t;
+    result.position = origin + direction * t;
+    result.normal = normalize(interpolatedNormal);
+    result.albedo = TRIANGLE_ALBEDO;
+    result.hit = true;
+    return true;
 }
 
 Ray generatePrimaryRay(ivec2 pixel) {
@@ -126,54 +192,49 @@ Ray generatePrimaryRay(ivec2 pixel) {
     return ray;
 }
 
-void traceSpheres(Ray ray, inout float closestT, inout vec3 hitAlbedo) {
-    float t;
+void traceSpheres(Ray ray, inout HitInfo closestHit) {
+    HitInfo candidate;
     for (int i = 0; i < uSphereCount; ++i) {
-        if (intersectSphere(ray.origin, ray.direction, spheres[i], t) && t < closestT) {
-            closestT = t;
-            hitAlbedo = spheres[i].albedoEmission.xyz;
-        }
+        if (intersectSphere(ray, spheres[i], candidate) && candidate.t < closestHit.t)
+            closestHit = candidate;
     }
 }
 
-void tracePlanes(Ray ray, inout float closestT, inout vec3 hitAlbedo) {
-    float t;
+void tracePlanes(Ray ray, inout HitInfo closestHit) {
+    HitInfo candidate;
     for (int i = 0; i < uPlaneCount; ++i) {
-        if (intersectPlane(ray.origin, ray.direction, planes[i], t) && t < closestT) {
-            closestT = t;
-            hitAlbedo = planes[i].albedoEmission.xyz;
-        }
+        if (intersectPlane(ray, planes[i], candidate) && candidate.t < closestHit.t)
+            closestHit = candidate;
     }
 }
 
-void traceBoxes(Ray ray, inout float closestT, inout vec3 hitAlbedo) {
-    float t;
+void traceBoxes(Ray ray, inout HitInfo closestHit) {
+    HitInfo candidate;
     for (int i = 0; i < uBoxCount; ++i) {
-        if (intersectBox(ray.origin, ray.direction, boxes[i], t) && t < closestT) {
-            closestT = t;
-            hitAlbedo = boxes[i].albedoEmission.xyz;
-        }
+        if (intersectBox(ray, boxes[i], candidate) && candidate.t < closestHit.t)
+            closestHit = candidate;
     }
 }
 
-void traceTriangles(Ray ray, inout float closestT, inout vec3 hitAlbedo) {
-    float t;
+void traceTriangles(Ray ray, inout HitInfo closestHit) {
+    HitInfo candidate;
     for (int i = 0; i < uTriangleCount; ++i) {
-        if (intersectTriangle(ray.origin, ray.direction, triangles[i], t) && t < closestT) {
-            closestT = t;
-            hitAlbedo = TRIANGLE_ALBEDO;
-        }
+        if (intersectTriangle(ray, triangles[i], candidate) && candidate.t < closestHit.t)
+            closestHit = candidate;
     }
 }
 
-bool traceClosestHit(Ray ray, out vec3 hitAlbedo) {
-    float closestT = 1e30;
-    hitAlbedo = vec3(0.0);
-    traceSpheres(ray, closestT, hitAlbedo);
-    tracePlanes(ray, closestT, hitAlbedo);
-    traceBoxes(ray, closestT, hitAlbedo);
-    traceTriangles(ray, closestT, hitAlbedo);
-    return closestT < 1e30;
+bool traceClosestHit(Ray ray, out HitInfo closestHit) {
+    closestHit.t = 1e30;
+    closestHit.position = vec3(0.0);
+    closestHit.normal = vec3(0.0);
+    closestHit.albedo = vec3(0.0);
+    closestHit.hit = false;
+    traceSpheres(ray, closestHit);
+    tracePlanes(ray, closestHit);
+    traceBoxes(ray, closestHit);
+    traceTriangles(ray, closestHit);
+    return closestHit.hit;
 }
 
 void main() {
@@ -182,7 +243,7 @@ void main() {
         return;
 
     Ray ray = generatePrimaryRay(pixel);
-    vec3 hitAlbedo;
-    traceClosestHit(ray, hitAlbedo);
-    imageStore(outputImage, pixel, vec4(hitAlbedo, 1.0));
+    HitInfo hit;
+    vec3 color = traceClosestHit(ray, hit) ? hit.albedo : vec3(0.0);
+    imageStore(outputImage, pixel, vec4(color, 1.0));
 }
