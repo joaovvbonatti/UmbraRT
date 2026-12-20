@@ -16,6 +16,7 @@ Window::Window(int width, int height) : width(width), height(height) {
         std::exit(1);
 
     glfwMakeContextCurrent(handle);
+    glfwSwapInterval(0);
     glfwSetFramebufferSizeCallback(handle, framebufferSizeCallback);
 
     if (!gladLoadGL(glfwGetProcAddress))
