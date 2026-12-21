@@ -60,6 +60,7 @@ const vec3 TRIANGLE_ALBEDO = vec3(0.8);
 const int MAX_DIFFUSE_BOUNCES = 10;
 const int MAX_PATH_DEPTH = 10;
 const int LIGHT_SAMPLES_PER_DIFFUSE_HIT = 4;
+const int RUSSIAN_ROULETTE_START_DEPTH = 3;
 const int MATERIAL_DIFFUSE = 0;
 const int MATERIAL_METAL = 1;
 const int MATERIAL_DIELECTRIC = 2;
@@ -467,7 +468,7 @@ float powerHeuristic(float pdfA, float pdfB) {
     return aSquared / max(aSquared + bSquared, 1e-20);
 }
 
-vec3 estimateDirectEmitterLighting(HitInfo hit, vec3 normal, inout uint rng) {
+vec3 estimateDirectEmitterLighting(HitInfo hit, vec3 normal, float bsdfSurvivalProbability, inout uint rng) {
     int lightCount = emissiveObjectCount();
     if (lightCount == 0)
         return vec3(0.0);
@@ -492,7 +493,7 @@ vec3 estimateDirectEmitterLighting(HitInfo hit, vec3 normal, inout uint rng) {
 
         float lightPdf = distanceSquared /
             (float(lightCount) * lightSample.area * emitterCosine);
-        float bsdfPdf = surfaceCosine / PI;
+        float bsdfPdf = surfaceCosine / PI * bsdfSurvivalProbability;
         float misWeight = powerHeuristic(
             float(LIGHT_SAMPLES_PER_DIFFUSE_HIT) * lightPdf, bsdfPdf);
 
@@ -552,11 +553,20 @@ vec3 traceDiffusePath(Ray ray, inout uint rng) {
         if (!dielectric && diffuseBounceCount >= MAX_DIFFUSE_BOUNCES)
             break;
 
+        float survivalProbability = 1.0;
+        if (depth >= RUSSIAN_ROULETTE_START_DEPTH && depth + 1 < MAX_PATH_DEPTH) {
+            vec3 continuationThroughput = throughput * hit.albedo;
+            float maxThroughput = max(continuationThroughput.r,
+                max(continuationThroughput.g, continuationThroughput.b));
+            survivalProbability = clamp(maxThroughput, 0.05, 0.95);
+        }
+
         vec3 geometricNormal = normalize(hit.normal);
         vec3 orientedNormal = dot(ray.direction, geometricNormal) < 0.0
             ? geometricNormal : -geometricNormal;
         if (hit.materialType == MATERIAL_DIFFUSE)
-            radiance += throughput * estimateDirectEmitterLighting(hit, orientedNormal, rng);
+            radiance += throughput * estimateDirectEmitterLighting(
+                hit, orientedNormal, survivalProbability, rng);
 
         throughput *= hit.albedo;
 
@@ -569,11 +579,17 @@ vec3 traceDiffusePath(Ray ray, inout uint rng) {
         previousWasDiffuse = hit.materialType == MATERIAL_DIFFUSE;
         previousPosition = hit.position;
         previousBsdfPdf = previousWasDiffuse
-            ? max(dot(orientedNormal, ray.direction), 0.0) / PI
+            ? max(dot(orientedNormal, ray.direction), 0.0) / PI * survivalProbability
             : 0.0;
         ray.origin = hit.position + ray.direction * (EPSILON * 2.0);
         if (!dielectric)
             ++diffuseBounceCount;
+
+        if (survivalProbability < 1.0) {
+            if (random(rng) >= survivalProbability)
+                break;
+            throughput /= survivalProbability;
+        }
     }
 
     return radiance;
