@@ -46,6 +46,7 @@ uniform int uPlaneCount;
 uniform int uTriangleCount;
 uniform int uFrame;
 uniform int uSampleCount;
+uniform float uMaxSampleLuminance;
 uniform vec3 uCameraPosition;
 uniform vec3 uCameraForward;
 uniform vec3 uCameraRight;
@@ -93,20 +94,45 @@ struct LightSample {
     bool valid;
 };
 
+struct Sampler {
+    uint pixelSeed;
+    uint sobolValue0;
+    uint sobolValue1;
+    uint dimension;
+};
+
 uint pcgHash(uint value) {
     uint state = value * 747796405u + 2891336453u;
     uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
     return (word >> 22u) ^ word;
 }
 
-float random(inout uint state) {
-    state = pcgHash(state);
-    return float(state) / 4294967295.0;
+uint sobolBits(uint index, uint dimension) {
+    uint value = 0u;
+    uint direction = 0x80000000u;
+    while (index != 0u) {
+        if ((index & 1u) != 0u)
+            value ^= direction;
+        index >>= 1u;
+        if (dimension == 0u)
+            direction >>= 1u;
+        else
+            direction ^= direction >> 1u;
+    }
+    return value;
 }
 
-vec3 sampleCosineHemisphere(vec3 normal, inout uint rng) {
-    float u1 = random(rng);
-    float u2 = random(rng);
+float random(inout Sampler sampler) {
+    uint dimension = sampler.dimension++;
+    uint scramble = pcgHash(sampler.pixelSeed ^ (dimension * 0x9e3779b9u));
+    uint sobolValue = (dimension & 1u) == 0u ? sampler.sobolValue0 : sampler.sobolValue1;
+    uint value = sobolValue ^ scramble;
+    return float(value >> 8u) * (1.0 / 16777216.0);
+}
+
+vec3 sampleCosineHemisphere(vec3 normal, inout Sampler sampler) {
+    float u1 = random(sampler);
+    float u2 = random(sampler);
     float radius = sqrt(u1);
     float angle = 2.0 * PI * u2;
     vec3 localDirection = vec3(radius * cos(angle), radius * sin(angle), sqrt(1.0 - u1));
@@ -117,13 +143,13 @@ vec3 sampleCosineHemisphere(vec3 normal, inout uint rng) {
     return normalize(tangent * localDirection.x + bitangent * localDirection.y + normal * localDirection.z);
 }
 
-vec3 sampleMetal(vec3 incomingDirection, vec3 normal, float roughness, inout uint rng) {
+vec3 sampleMetal(vec3 incomingDirection, vec3 normal, float roughness, inout Sampler sampler) {
     vec3 reflected = normalize(reflect(incomingDirection, normal));
     float metalRoughness = clamp(roughness, 0.0, 1.0);
     if (metalRoughness <= 0.0)
         return reflected;
 
-    vec3 roughDirection = sampleCosineHemisphere(reflected, rng);
+    vec3 roughDirection = sampleCosineHemisphere(reflected, sampler);
     vec3 direction = normalize(mix(reflected, roughDirection, metalRoughness));
     return dot(direction, normal) > 0.0 ? direction : reflected;
 }
@@ -134,7 +160,7 @@ float dielectricReflectance(float cosine, float ior) {
     return r0 + (1.0 - r0) * pow(1.0 - cosine, 5.0);
 }
 
-vec3 sampleDielectric(vec3 incomingDirection, vec3 geometricNormal, float ior, float roughness, inout uint rng) {
+vec3 sampleDielectric(vec3 incomingDirection, vec3 geometricNormal, float ior, float roughness, inout Sampler sampler) {
     float safeIor = max(ior, 1.0);
     bool entering = dot(incomingDirection, geometricNormal) < 0.0;
     vec3 normal = entering ? geometricNormal : -geometricNormal;
@@ -143,7 +169,7 @@ vec3 sampleDielectric(vec3 incomingDirection, vec3 geometricNormal, float ior, f
     float sine = sqrt(max(0.0, 1.0 - cosine * cosine));
     bool totalInternalReflection = eta * sine > 1.0;
 
-    bool reflected = totalInternalReflection || random(rng) < dielectricReflectance(cosine, safeIor);
+    bool reflected = totalInternalReflection || random(sampler) < dielectricReflectance(cosine, safeIor);
     vec3 idealDirection = reflected
         ? normalize(reflect(incomingDirection, normal))
         : normalize(refract(incomingDirection, normal, eta));
@@ -151,7 +177,7 @@ vec3 sampleDielectric(vec3 incomingDirection, vec3 geometricNormal, float ior, f
     if (dielectricRoughness <= 0.0)
         return idealDirection;
 
-    vec3 perturbation = sampleCosineHemisphere(idealDirection, rng);
+    vec3 perturbation = sampleCosineHemisphere(idealDirection, sampler);
     vec3 roughDirection = normalize(mix(idealDirection, perturbation, dielectricRoughness));
     bool staysOnCorrectSide = reflected
         ? dot(roughDirection, normal) > 0.0
@@ -297,8 +323,8 @@ bool intersectTriangle(Ray ray, Triangle triangle, out HitInfo result) {
     return true;
 }
 
-Ray generatePrimaryRay(ivec2 pixel, inout uint rng) {
-    vec2 jitter = vec2(random(rng), random(rng)) - 0.5;
+Ray generatePrimaryRay(ivec2 pixel, inout Sampler sampler) {
+    vec2 jitter = vec2(random(sampler), random(sampler)) - 0.5;
     vec2 uv = (vec2(pixel) + vec2(0.5) + jitter) / vec2(uResolution);
     uv = uv * 2.0 - 1.0;
     uv.x *= float(uResolution.x) / float(uResolution.y);
@@ -370,9 +396,9 @@ int emissiveObjectCount() {
     return count;
 }
 
-LightSample sampleSphereEmitter(Sphere sphere, int sampleIndex, inout uint rng) {
+LightSample sampleSphereEmitter(Sphere sphere, int sampleIndex, inout Sampler sampler) {
     vec2 cell = vec2(sampleIndex % 2, sampleIndex / 2);
-    vec2 surfaceSample = (cell + vec2(random(rng), random(rng))) * 0.5;
+    vec2 surfaceSample = (cell + vec2(random(sampler), random(sampler))) * 0.5;
     float z = 1.0 - 2.0 * surfaceSample.x;
     float angle = 2.0 * PI * surfaceSample.y;
     float radius = sqrt(max(0.0, 1.0 - z * z));
@@ -389,17 +415,17 @@ LightSample sampleSphereEmitter(Sphere sphere, int sampleIndex, inout uint rng) 
     return lightSample;
 }
 
-LightSample sampleBoxEmitter(Box box, int sampleIndex, inout uint rng) {
+LightSample sampleBoxEmitter(Box box, int sampleIndex, inout Sampler sampler) {
     vec3 size = box.max.xyz - box.min.xyz;
     float areaYZ = size.y * size.z;
     float areaXZ = size.x * size.z;
     float areaXY = size.x * size.y;
     float totalArea = 2.0 * (areaYZ + areaXZ + areaXY);
-    float faceSample = (float(sampleIndex) + random(rng)) /
+    float faceSample = (float(sampleIndex) + random(sampler)) /
         float(LIGHT_SAMPLES_PER_DIFFUSE_HIT);
     float choice = faceSample * totalArea;
     vec2 cell = vec2(sampleIndex % 2, sampleIndex / 2);
-    vec2 uv = (cell + vec2(random(rng), random(rng))) * 0.5;
+    vec2 uv = (cell + vec2(random(sampler), random(sampler))) * 0.5;
 
     LightSample lightSample;
     lightSample.area = totalArea;
@@ -430,7 +456,7 @@ LightSample sampleBoxEmitter(Box box, int sampleIndex, inout uint rng) {
     return lightSample;
 }
 
-LightSample sampleEmissiveObject(int sampleIndex, inout uint rng) {
+LightSample sampleEmissiveObject(int sampleIndex, inout Sampler sampler) {
     LightSample lightSample;
     lightSample.position = vec3(0.0);
     lightSample.normal = vec3(0.0);
@@ -443,19 +469,19 @@ LightSample sampleEmissiveObject(int sampleIndex, inout uint rng) {
     if (lightCount == 0)
         return lightSample;
 
-    int selected = min(int(random(rng) * float(lightCount)), lightCount - 1);
+    int selected = min(int(random(sampler) * float(lightCount)), lightCount - 1);
     int current = 0;
     for (int i = 0; i < uSphereCount; ++i) {
         if (spheres[i].albedoEmission.w > 0.0) {
             if (current == selected)
-                return sampleSphereEmitter(spheres[i], sampleIndex, rng);
+                return sampleSphereEmitter(spheres[i], sampleIndex, sampler);
             ++current;
         }
     }
     for (int i = 0; i < uBoxCount; ++i) {
         if (boxes[i].albedoEmission.w > 0.0) {
             if (current == selected)
-                return sampleBoxEmitter(boxes[i], sampleIndex, rng);
+                return sampleBoxEmitter(boxes[i], sampleIndex, sampler);
             ++current;
         }
     }
@@ -468,14 +494,14 @@ float powerHeuristic(float pdfA, float pdfB) {
     return aSquared / max(aSquared + bSquared, 1e-20);
 }
 
-vec3 estimateDirectEmitterLighting(HitInfo hit, vec3 normal, float bsdfSurvivalProbability, inout uint rng) {
+vec3 estimateDirectEmitterLighting(HitInfo hit, vec3 normal, float bsdfSurvivalProbability, inout Sampler sampler) {
     int lightCount = emissiveObjectCount();
     if (lightCount == 0)
         return vec3(0.0);
 
     vec3 directRadiance = vec3(0.0);
     for (int i = 0; i < LIGHT_SAMPLES_PER_DIFFUSE_HIT; ++i) {
-        LightSample lightSample = sampleEmissiveObject(i, rng);
+        LightSample lightSample = sampleEmissiveObject(i, sampler);
         if (!lightSample.valid)
             continue;
 
@@ -516,7 +542,7 @@ vec3 skyRadiance(vec3 direction) {
     return mix(uSkyHorizon, uSkyColor, blend) * uSkyIntensity;
 }
 
-vec3 traceDiffusePath(Ray ray, inout uint rng) {
+vec3 traceDiffusePath(Ray ray, inout Sampler sampler) {
     vec3 throughput = vec3(1.0);
     vec3 radiance = vec3(0.0);
 
@@ -566,16 +592,16 @@ vec3 traceDiffusePath(Ray ray, inout uint rng) {
             ? geometricNormal : -geometricNormal;
         if (hit.materialType == MATERIAL_DIFFUSE)
             radiance += throughput * estimateDirectEmitterLighting(
-                hit, orientedNormal, survivalProbability, rng);
+                hit, orientedNormal, survivalProbability, sampler);
 
         throughput *= hit.albedo;
 
         if (hit.materialType == MATERIAL_METAL)
-            ray.direction = sampleMetal(ray.direction, orientedNormal, hit.roughness, rng);
+            ray.direction = sampleMetal(ray.direction, orientedNormal, hit.roughness, sampler);
         else if (hit.materialType == MATERIAL_DIELECTRIC)
-            ray.direction = sampleDielectric(ray.direction, geometricNormal, hit.ior, hit.roughness, rng);
+            ray.direction = sampleDielectric(ray.direction, geometricNormal, hit.ior, hit.roughness, sampler);
         else
-            ray.direction = sampleCosineHemisphere(orientedNormal, rng);
+            ray.direction = sampleCosineHemisphere(orientedNormal, sampler);
         previousWasDiffuse = hit.materialType == MATERIAL_DIFFUSE;
         previousPosition = hit.position;
         previousBsdfPdf = previousWasDiffuse
@@ -586,7 +612,7 @@ vec3 traceDiffusePath(Ray ray, inout uint rng) {
             ++diffuseBounceCount;
 
         if (survivalProbability < 1.0) {
-            if (random(rng) >= survivalProbability)
+            if (random(sampler) >= survivalProbability)
                 break;
             throughput /= survivalProbability;
         }
@@ -601,14 +627,27 @@ vec3 linearToSrgb(vec3 color) {
     return mix(high, low, lessThanEqual(color, vec3(0.0031308)));
 }
 
+vec3 clampSampleLuminance(vec3 radiance) {
+    float luminance = dot(radiance, vec3(0.2126, 0.7152, 0.0722));
+    if (luminance > uMaxSampleLuminance)
+        radiance *= uMaxSampleLuminance / luminance;
+    return radiance;
+}
+
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     if (any(greaterThanEqual(pixel, uResolution)))
         return;
 
-    uint rng = uint(pixel.x) * 1973u + uint(pixel.y) * 9277u + uint(uFrame) * 89173u + 1u;
-    Ray ray = generatePrimaryRay(pixel, rng);
-    vec3 sampleRadiance = traceDiffusePath(ray, rng);
+    Sampler sampler;
+    sampler.pixelSeed = pcgHash(uint(pixel.x) * 1973u + uint(pixel.y) * 9277u + 1u);
+    uint sampleIndex = uint(uFrame);
+    sampler.sobolValue0 = sobolBits(sampleIndex, 0u);
+    sampler.sobolValue1 = sobolBits(sampleIndex, 1u);
+    sampler.dimension = 0u;
+    Ray ray = generatePrimaryRay(pixel, sampler);
+    vec3 sampleRadiance = traceDiffusePath(ray, sampler);
+    sampleRadiance = clampSampleLuminance(sampleRadiance);
 
     vec3 accumulatedRadiance = sampleRadiance;
     if (uSampleCount > 1) {

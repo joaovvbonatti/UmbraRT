@@ -12,6 +12,8 @@ public:
     ComputePass& operator=(const ComputePass&) = delete;
 
     GLuint execute(Scene& scene, int width, int height);
+    void setMaxSampleLuminance(float luminance);
+    float getMaxSampleLuminance() const { return maxSampleLuminance; }
 
 private:
     void resize(int width, int height);
@@ -25,4 +27,5 @@ private:
     int height = 0;
     int currentAccumulationIndex = 0;
     int sampleCount = 0;
+    float maxSampleLuminance = 10.0f;
 };

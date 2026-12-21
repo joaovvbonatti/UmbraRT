@@ -160,6 +160,14 @@ void ComputePass::uploadScene(const Scene& scene) {
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 }
 
+void ComputePass::setMaxSampleLuminance(float luminance) {
+    if (maxSampleLuminance == luminance)
+        return;
+    maxSampleLuminance = luminance;
+    sampleCount = 0;
+    currentAccumulationIndex = 0;
+}
+
 void ComputePass::resize(int newWidth, int newHeight) {
     if (width == newWidth && height == newHeight)
         return;
@@ -217,6 +225,7 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform1i(glGetUniformLocation(program, "uTriangleCount"), static_cast<GLint>(scene.triangles.size()));
     glUniform1i(glGetUniformLocation(program, "uFrame"), sampleCount);
     glUniform1i(glGetUniformLocation(program, "uSampleCount"), sampleCount + 1);
+    glUniform1f(glGetUniformLocation(program, "uMaxSampleLuminance"), maxSampleLuminance);
     glUniform3f(glGetUniformLocation(program, "uCameraPosition"), scene.camera.position.x, scene.camera.position.y, scene.camera.position.z);
     glUniform3f(glGetUniformLocation(program, "uCameraForward"), scene.camera.forward.x, scene.camera.forward.y, scene.camera.forward.z);
     glUniform3f(glGetUniformLocation(program, "uCameraRight"), scene.camera.right.x, scene.camera.right.y, scene.camera.right.z);

@@ -17,6 +17,8 @@ public:
     void setViewportSize(int width, int height);
     void setComputeMode(bool enabled);
     bool isComputeMode() const { return computeMode; }
+    void setMaxSampleLuminance(float luminance) { computePass.setMaxSampleLuminance(luminance); }
+    float getMaxSampleLuminance() const { return computePass.getMaxSampleLuminance(); }
     int viewportWidth = 1;
     int viewportHeight = 1;
 

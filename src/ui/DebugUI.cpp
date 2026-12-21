@@ -66,6 +66,11 @@ bool DebugUI::drawRenderPanel(Renderer &renderer) {
     bool computeMode = renderer.isComputeMode();
     if (ImGui::Checkbox("Compute ray tracer", &computeMode))
         renderer.setComputeMode(computeMode);
+    if (computeMode) {
+        float fireflyClamp = renderer.getMaxSampleLuminance();
+        if (ImGui::SliderFloat("Firefly clamp", &fireflyClamp, 1.0f, 50.0f, "%.1f"))
+            renderer.setMaxSampleLuminance(fireflyClamp);
+    }
     ImGui::End();
 
     return false;
