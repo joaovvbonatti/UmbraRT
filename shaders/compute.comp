@@ -57,8 +57,9 @@ uniform float uSkyIntensity;
 
 const float EPSILON = 0.001;
 const vec3 TRIANGLE_ALBEDO = vec3(0.8);
-const int MAX_DIFFUSE_BOUNCES = 2;
-const int MAX_PATH_DEPTH = 8;
+const int MAX_DIFFUSE_BOUNCES = 10;
+const int MAX_PATH_DEPTH = 10;
+const int LIGHT_SAMPLES_PER_DIFFUSE_HIT = 4;
 const int MATERIAL_DIFFUSE = 0;
 const int MATERIAL_METAL = 1;
 const int MATERIAL_DIELECTRIC = 2;
@@ -78,7 +79,17 @@ struct HitInfo {
     int materialType;
     float roughness;
     float ior;
+    float emitterArea;
     bool hit;
+};
+
+struct LightSample {
+    vec3 position;
+    vec3 normal;
+    vec3 albedo;
+    float emission;
+    float area;
+    bool valid;
 };
 
 uint pcgHash(uint value) {
@@ -173,6 +184,7 @@ bool intersectSphere(Ray ray, Sphere sphere, out HitInfo result) {
     result.materialType = int(sphere.materialProperties.x);
     result.roughness = sphere.materialProperties.y;
     result.ior = sphere.materialProperties.z;
+    result.emitterArea = 4.0 * PI * sphere.positionRadius.w * sphere.positionRadius.w;
     result.hit = true;
     return true;
 }
@@ -195,6 +207,7 @@ bool intersectPlane(Ray ray, Plane plane, out HitInfo result) {
     result.materialType = int(plane.materialProperties.x);
     result.roughness = plane.materialProperties.y;
     result.ior = plane.materialProperties.z;
+    result.emitterArea = 0.0;
     result.hit = true;
     return true;
 }
@@ -236,6 +249,8 @@ bool intersectBox(Ray ray, Box box, out HitInfo result) {
     result.materialType = int(box.materialProperties.x);
     result.roughness = box.materialProperties.y;
     result.ior = box.materialProperties.z;
+    vec3 boxSize = box.max.xyz - box.min.xyz;
+    result.emitterArea = 2.0 * (boxSize.x * boxSize.y + boxSize.x * boxSize.z + boxSize.y * boxSize.z);
     result.hit = true;
     return true;
 }
@@ -276,6 +291,7 @@ bool intersectTriangle(Ray ray, Triangle triangle, out HitInfo result) {
     result.materialType = MATERIAL_DIFFUSE;
     result.roughness = 0.0;
     result.ior = 1.5;
+    result.emitterArea = 0.0;
     result.hit = true;
     return true;
 }
@@ -333,12 +349,164 @@ bool traceClosestHit(Ray ray, out HitInfo closestHit) {
     closestHit.materialType = MATERIAL_DIFFUSE;
     closestHit.roughness = 0.0;
     closestHit.ior = 1.5;
+    closestHit.emitterArea = 0.0;
     closestHit.hit = false;
     traceSpheres(ray, closestHit);
     tracePlanes(ray, closestHit);
     traceBoxes(ray, closestHit);
     traceTriangles(ray, closestHit);
     return closestHit.hit;
+}
+
+int emissiveObjectCount() {
+    int count = 0;
+    for (int i = 0; i < uSphereCount; ++i)
+        if (spheres[i].albedoEmission.w > 0.0)
+            ++count;
+    for (int i = 0; i < uBoxCount; ++i)
+        if (boxes[i].albedoEmission.w > 0.0)
+            ++count;
+    return count;
+}
+
+LightSample sampleSphereEmitter(Sphere sphere, int sampleIndex, inout uint rng) {
+    vec2 cell = vec2(sampleIndex % 2, sampleIndex / 2);
+    vec2 surfaceSample = (cell + vec2(random(rng), random(rng))) * 0.5;
+    float z = 1.0 - 2.0 * surfaceSample.x;
+    float angle = 2.0 * PI * surfaceSample.y;
+    float radius = sqrt(max(0.0, 1.0 - z * z));
+    vec3 normal = vec3(radius * cos(angle), z, radius * sin(angle));
+    float sphereRadius = sphere.positionRadius.w;
+
+    LightSample lightSample;
+    lightSample.position = sphere.positionRadius.xyz + normal * sphereRadius;
+    lightSample.normal = normal;
+    lightSample.albedo = sphere.albedoEmission.xyz;
+    lightSample.emission = sphere.albedoEmission.w;
+    lightSample.area = 4.0 * PI * sphereRadius * sphereRadius;
+    lightSample.valid = lightSample.area > 0.0;
+    return lightSample;
+}
+
+LightSample sampleBoxEmitter(Box box, int sampleIndex, inout uint rng) {
+    vec3 size = box.max.xyz - box.min.xyz;
+    float areaYZ = size.y * size.z;
+    float areaXZ = size.x * size.z;
+    float areaXY = size.x * size.y;
+    float totalArea = 2.0 * (areaYZ + areaXZ + areaXY);
+    float faceSample = (float(sampleIndex) + random(rng)) /
+        float(LIGHT_SAMPLES_PER_DIFFUSE_HIT);
+    float choice = faceSample * totalArea;
+    vec2 cell = vec2(sampleIndex % 2, sampleIndex / 2);
+    vec2 uv = (cell + vec2(random(rng), random(rng))) * 0.5;
+
+    LightSample lightSample;
+    lightSample.area = totalArea;
+    lightSample.albedo = box.albedoEmission.xyz;
+    lightSample.emission = box.albedoEmission.w;
+    lightSample.valid = totalArea > 0.0;
+
+    if (choice < 2.0 * areaYZ) {
+        bool positive = choice >= areaYZ;
+        lightSample.position = vec3(positive ? box.max.x : box.min.x,
+            mix(box.min.y, box.max.y, uv.x), mix(box.min.z, box.max.z, uv.y));
+        lightSample.normal = vec3(positive ? 1.0 : -1.0, 0.0, 0.0);
+    } else {
+        choice -= 2.0 * areaYZ;
+        if (choice < 2.0 * areaXZ) {
+            bool positive = choice >= areaXZ;
+            lightSample.position = vec3(mix(box.min.x, box.max.x, uv.x),
+                positive ? box.max.y : box.min.y, mix(box.min.z, box.max.z, uv.y));
+            lightSample.normal = vec3(0.0, positive ? 1.0 : -1.0, 0.0);
+        } else {
+            choice -= 2.0 * areaXZ;
+            bool positive = choice >= areaXY;
+            lightSample.position = vec3(mix(box.min.x, box.max.x, uv.x),
+                mix(box.min.y, box.max.y, uv.y), positive ? box.max.z : box.min.z);
+            lightSample.normal = vec3(0.0, 0.0, positive ? 1.0 : -1.0);
+        }
+    }
+    return lightSample;
+}
+
+LightSample sampleEmissiveObject(int sampleIndex, inout uint rng) {
+    LightSample lightSample;
+    lightSample.position = vec3(0.0);
+    lightSample.normal = vec3(0.0);
+    lightSample.albedo = vec3(0.0);
+    lightSample.emission = 0.0;
+    lightSample.area = 0.0;
+    lightSample.valid = false;
+
+    int lightCount = emissiveObjectCount();
+    if (lightCount == 0)
+        return lightSample;
+
+    int selected = min(int(random(rng) * float(lightCount)), lightCount - 1);
+    int current = 0;
+    for (int i = 0; i < uSphereCount; ++i) {
+        if (spheres[i].albedoEmission.w > 0.0) {
+            if (current == selected)
+                return sampleSphereEmitter(spheres[i], sampleIndex, rng);
+            ++current;
+        }
+    }
+    for (int i = 0; i < uBoxCount; ++i) {
+        if (boxes[i].albedoEmission.w > 0.0) {
+            if (current == selected)
+                return sampleBoxEmitter(boxes[i], sampleIndex, rng);
+            ++current;
+        }
+    }
+    return lightSample;
+}
+
+float powerHeuristic(float pdfA, float pdfB) {
+    float aSquared = pdfA * pdfA;
+    float bSquared = pdfB * pdfB;
+    return aSquared / max(aSquared + bSquared, 1e-20);
+}
+
+vec3 estimateDirectEmitterLighting(HitInfo hit, vec3 normal, inout uint rng) {
+    int lightCount = emissiveObjectCount();
+    if (lightCount == 0)
+        return vec3(0.0);
+
+    vec3 directRadiance = vec3(0.0);
+    for (int i = 0; i < LIGHT_SAMPLES_PER_DIFFUSE_HIT; ++i) {
+        LightSample lightSample = sampleEmissiveObject(i, rng);
+        if (!lightSample.valid)
+            continue;
+
+        vec3 toLight = lightSample.position - hit.position;
+        float distanceSquared = dot(toLight, toLight);
+        if (distanceSquared <= EPSILON * EPSILON)
+            continue;
+
+        float distance = sqrt(distanceSquared);
+        vec3 direction = toLight / distance;
+        float surfaceCosine = max(dot(normal, direction), 0.0);
+        float emitterCosine = abs(dot(lightSample.normal, -direction));
+        if (surfaceCosine <= 0.0 || emitterCosine <= 0.0)
+            continue;
+
+        float lightPdf = distanceSquared /
+            (float(lightCount) * lightSample.area * emitterCosine);
+        float bsdfPdf = surfaceCosine / PI;
+        float misWeight = powerHeuristic(
+            float(LIGHT_SAMPLES_PER_DIFFUSE_HIT) * lightPdf, bsdfPdf);
+
+        Ray shadowRay;
+        shadowRay.origin = hit.position + normal * (EPSILON * 2.0);
+        shadowRay.direction = direction;
+        HitInfo blocker;
+        if (traceClosestHit(shadowRay, blocker) && blocker.t < distance - EPSILON * 4.0)
+            continue;
+
+        float contribution = surfaceCosine / PI / lightPdf * misWeight;
+        directRadiance += hit.albedo * lightSample.albedo * lightSample.emission * contribution;
+    }
+    return directRadiance / float(LIGHT_SAMPLES_PER_DIFFUSE_HIT);
 }
 
 vec3 skyRadiance(vec3 direction) {
@@ -352,6 +520,9 @@ vec3 traceDiffusePath(Ray ray, inout uint rng) {
     vec3 radiance = vec3(0.0);
 
     int diffuseBounceCount = 0;
+    bool previousWasDiffuse = false;
+    vec3 previousPosition = vec3(0.0);
+    float previousBsdfPdf = 0.0;
     for (int depth = 0; depth < MAX_PATH_DEPTH; ++depth) {
         HitInfo hit;
         if (!traceClosestHit(ray, hit)) {
@@ -360,7 +531,20 @@ vec3 traceDiffusePath(Ray ray, inout uint rng) {
         }
 
         if (hit.emission > 0.0) {
-            radiance += throughput * hit.albedo * hit.emission;
+            float misWeight = 1.0;
+            int lightCount = emissiveObjectCount();
+            if (depth > 0 && previousWasDiffuse && hit.emitterArea > 0.0 && lightCount > 0) {
+                vec3 toPrevious = hit.position - previousPosition;
+                float distanceSquared = dot(toPrevious, toPrevious);
+                float emitterCosine = abs(dot(hit.normal, -ray.direction));
+                if (emitterCosine > 0.0) {
+                    float lightPdf = distanceSquared /
+                        (float(lightCount) * hit.emitterArea * emitterCosine);
+                    misWeight = powerHeuristic(previousBsdfPdf,
+                        float(LIGHT_SAMPLES_PER_DIFFUSE_HIT) * lightPdf);
+                }
+            }
+            radiance += throughput * hit.albedo * hit.emission * misWeight;
             break;
         }
 
@@ -371,6 +555,8 @@ vec3 traceDiffusePath(Ray ray, inout uint rng) {
         vec3 geometricNormal = normalize(hit.normal);
         vec3 orientedNormal = dot(ray.direction, geometricNormal) < 0.0
             ? geometricNormal : -geometricNormal;
+        if (hit.materialType == MATERIAL_DIFFUSE)
+            radiance += throughput * estimateDirectEmitterLighting(hit, orientedNormal, rng);
 
         throughput *= hit.albedo;
 
@@ -380,6 +566,11 @@ vec3 traceDiffusePath(Ray ray, inout uint rng) {
             ray.direction = sampleDielectric(ray.direction, geometricNormal, hit.ior, hit.roughness, rng);
         else
             ray.direction = sampleCosineHemisphere(orientedNormal, rng);
+        previousWasDiffuse = hit.materialType == MATERIAL_DIFFUSE;
+        previousPosition = hit.position;
+        previousBsdfPdf = previousWasDiffuse
+            ? max(dot(orientedNormal, ray.direction), 0.0) / PI
+            : 0.0;
         ray.origin = hit.position + ray.direction * (EPSILON * 2.0);
         if (!dielectric)
             ++diffuseBounceCount;

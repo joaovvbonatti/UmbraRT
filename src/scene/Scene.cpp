@@ -165,7 +165,7 @@ Scene cornell() {
     scene.spheres.push_back(metal);
     Sphere diffuse = Sphere(glm::vec3(2.0, 1.0, -2.0), 1.0, Material(Material::DIFFUSE, glm::vec3(1.0, 1.0, 0.0), 0.0, 0.0, 0.0));
     scene.spheres.push_back(diffuse);
-    Box box = Box(glm::vec3(6.0, 3.0, -2.0), glm::vec3(3.0, 7.0, 3.0), Material(Material::DIFFUSE, glm::vec3(0.0, 0.0, 1.0), 0.0, 0.0, 0.0));
+    Box box = Box(glm::vec3(6.0, 3.0, -2.0), glm::vec3(3.0, 7.0, 3.0), Material(Material::DIELECTRIC, glm::vec3(0.0, 0.0, 1.0), 0.0, 0.0, 1.5));
     scene.boxes.push_back(box);
 
     return scene;

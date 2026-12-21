@@ -4,7 +4,7 @@
 
 Application::Application()
     : window(1600, 900),
-      scene(floatingGridScene(42)),
+      scene(cornell()),
       input(window.getHandle(), scene.camera),
       ui(window.getHandle()),
       lastFrame(static_cast<float>(glfwGetTime())),
