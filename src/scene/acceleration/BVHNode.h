@@ -1,0 +1,30 @@
+#pragma once
+#include <cstdint>
+#include <memory>
+
+#include "AABB.h"
+
+enum class PrimitiveType : uint32_t {
+    Sphere,
+    Box,
+    Triangle
+};
+
+struct PrimitiveRef {
+    PrimitiveType type;
+    uint32_t index;
+};
+
+class BVHNode {
+public:
+    AABB bounds;
+
+    std::unique_ptr<BVHNode> left;
+    std::unique_ptr<BVHNode> right;
+
+    std::vector<PrimitiveRef> primitives;
+
+    bool isLeaf() const {
+        return left == nullptr && right == nullptr;
+    }
+};
