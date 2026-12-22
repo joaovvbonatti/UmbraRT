@@ -2,6 +2,8 @@
 
 #include <GLFW/glfw3.h>
 
+#include "scene/acceleration/BVH.h"
+
 Application::Application()
     : window(1600, 900),
       scene(floatingGridScene(999)),
@@ -15,6 +17,11 @@ Application::Application()
 }
 
 int Application::run() {
+    BVH BVH;
+    BVH.build(scene);
+
+
+
     while (!window.shouldClose()) {
         const float currentFrame = static_cast<float>(glfwGetTime());
         const float deltaTime = currentFrame - lastFrame;

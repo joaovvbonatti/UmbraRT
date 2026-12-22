@@ -99,9 +99,9 @@ Scene floatingGridScene(int seed) {
         return glm::vec3(randomFloat(0.25f, 1.0f), randomFloat(0.25f, 1.0f), randomFloat(0.25f, 1.0f));
     };
 
-    constexpr int columns = 10;
-    constexpr int rows = 10;
-    constexpr int layers = 10;
+    constexpr int columns = 7;
+    constexpr int rows = 7;
+    constexpr int layers = 7;
     constexpr float spacing = 2.0f;
     for (int layer = 0; layer < layers; ++layer) {
         for (int row = 0; row < rows; ++row) {
