@@ -33,6 +33,8 @@ add_executable(UmbraRT
         src/ui/SceneEditorPanel.h src/ui/SceneEditorPanel.cpp
         src/scene/acceleration/AABB.h
         src/scene/acceleration/BVHNode.h
+        src/scene/acceleration/BVH.h
+        src/scene/acceleration/BVH.cpp
 )
 
 target_include_directories(UmbraRT PRIVATE

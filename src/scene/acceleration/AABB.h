@@ -1,7 +1,7 @@
 #pragma once
 #include "glm/common.hpp"
 #include "glm/vec3.hpp"
-#include "glm/gtc/constants.hpp"
+#include <limits>
 
 class AABB {
     public:
@@ -53,7 +53,7 @@ class AABB {
         return 2;
     }
 
-    bool isValid() {
+    bool isValid() const {
         return min.x < max.x && min.y < max.y && min.z < max.z;
     }
 };
