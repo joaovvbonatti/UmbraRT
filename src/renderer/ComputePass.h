@@ -28,9 +28,10 @@ private:
     GLuint program = 0;
     GLuint accumulationTextures[2]{};
     GLuint displayTexture = 0;
-    GLuint sceneBuffers[5]{};
+    GLuint sceneBuffers[6]{};
     BVH bvh;
     int bvhNodeCount = 0;
+    int emitterCount = 0;
     bool sceneUploaded = false;
     bool useBVH = true;
     static constexpr int queryCount = 8;

@@ -66,6 +66,10 @@ struct GpuTriangle {
     glm::vec4 n2;
 };
 
+struct GpuEmitterRef {
+    glm::ivec4 data; // type, primitive index, unused, unused
+};
+
 template<typename T>
 void uploadBuffer(GLuint buffer, GLuint binding, const std::vector<T>& values) {
     const T empty{};
@@ -79,7 +83,7 @@ void uploadBuffer(GLuint buffer, GLuint binding, const std::vector<T>& values) {
 }
 
 ComputePass::ComputePass() {
-    glGenBuffers(5, sceneBuffers);
+    glGenBuffers(6, sceneBuffers);
     glGenQueries(queryCount, timeQueries);
     const std::string source = readFile("shaders/compute.comp");
     const GLuint shader = glCreateShader(GL_COMPUTE_SHADER);
@@ -173,6 +177,17 @@ void ComputePass::uploadScene(const Scene& scene) {
             glm::vec4(triangle.n1, 0.0f), glm::vec4(triangle.n2, 0.0f)});
     }
 
+    std::vector<GpuEmitterRef> emitters;
+    emitters.reserve(scene.spheres.size() + scene.boxes.size());
+    for (size_t i = 0; i < scene.spheres.size(); ++i) {
+        if (scene.spheres[i].material.emission > 0.0f)
+            emitters.push_back({glm::ivec4(0, static_cast<int>(i), 0, 0)});
+    }
+    for (size_t i = 0; i < scene.boxes.size(); ++i) {
+        if (scene.boxes[i].material.emission > 0.0f)
+            emitters.push_back({glm::ivec4(1, static_cast<int>(i), 0, 0)});
+    }
+
     uploadBuffer(sceneBuffers[0], 0, spheres);
     uploadBuffer(sceneBuffers[1], 1, boxes);
     uploadBuffer(sceneBuffers[2], 2, planes);
@@ -180,6 +195,8 @@ void ComputePass::uploadScene(const Scene& scene) {
     const std::vector<LinearBVHNode> linearBVH = bvh.linearize();
     bvhNodeCount = static_cast<int>(linearBVH.size());
     uploadBuffer(sceneBuffers[4], 4, linearBVH);
+    uploadBuffer(sceneBuffers[5], 5, emitters);
+    emitterCount = static_cast<int>(emitters.size());
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 }
 
@@ -251,6 +268,7 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform1i(glGetUniformLocation(program, "uPlaneCount"), static_cast<GLint>(scene.planes.size()));
     glUniform1i(glGetUniformLocation(program, "uTriangleCount"), static_cast<GLint>(scene.triangles.size()));
     glUniform1i(glGetUniformLocation(program, "uBVHNodeCount"), bvhNodeCount);
+    glUniform1i(glGetUniformLocation(program, "uEmitterCount"), emitterCount);
     glUniform1i(glGetUniformLocation(program, "uUseBVH"), useBVH ? 1 : 0);
     glUniform1i(glGetUniformLocation(program, "uFrame"), sampleCount);
     glUniform1i(glGetUniformLocation(program, "uSampleCount"), sampleCount + 1);
