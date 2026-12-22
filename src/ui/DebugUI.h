@@ -16,7 +16,7 @@ public:
 
     bool drawSceneEditorPanel(Scene& scene);
     bool drawCameraPanel(Camera& camera);
-    bool drawRenderPanel(Renderer& renderer);
+    void drawRenderPanel(Renderer& renderer);
     void drawViewport(Renderer& renderer);
 private:
     SceneEditorPanel sceneEditorPanel;

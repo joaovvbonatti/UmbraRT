@@ -122,57 +122,49 @@ bool DebugUI::drawCameraPanel(Camera &camera) {
     return changed;
 }
 
-bool DebugUI::drawRenderPanel(Renderer &renderer) {
-    bool changed;
-
+void DebugUI::drawRenderPanel(Renderer &renderer) {
     ImGui::Begin("Renderer");
 
     ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
     ImGui::Text("Frame Time: %.3f ms", 1000.0f / ImGui::GetIO().Framerate);
     ImGui::Text("Viewport width: %i", renderer.viewportWidth);
     ImGui::Text("Viewport height: %i", renderer.viewportHeight);
-    bool computeMode = renderer.isComputeMode();
-    if (ImGui::Checkbox("Compute ray tracer", &computeMode))
-        renderer.setComputeMode(computeMode);
-    if (computeMode) {
-        bool showBVH = renderer.isBVHShown();
-        if (ImGui::Checkbox("Show BVH bounds", &showBVH))
-            renderer.setShowBVH(showBVH);
-        if (renderer.getBVHRoot() != nullptr) {
-            const int maxDepth = getBVHMaxDepth(renderer.getBVHRoot());
-            int levelRange[2] = {std::min(renderer.getBVHMinimumLevel(), maxDepth),
-                                 std::min(renderer.getBVHMaximumLevel(), maxDepth)};
-            if (levelRange[0] > levelRange[1])
-                levelRange[0] = levelRange[1];
-            if (ImGui::SliderInt2("BVH level range", levelRange, 0, maxDepth) ||
-                levelRange[0] != renderer.getBVHMinimumLevel() ||
-                levelRange[1] != renderer.getBVHMaximumLevel())
-                renderer.setBVHLevelRange(levelRange[0], levelRange[1]);
-        } else {
-            ImGui::TextUnformatted("BVH levels: waiting for compute scene");
-        }
-        bool useBVH = renderer.isComputeBVHEnabled();
-        if (ImGui::Checkbox("Use BVH", &useBVH))
-            renderer.setComputeBVHEnabled(useBVH);
-        const uint64_t bvhSamples = renderer.getComputeGpuSampleCount(true);
-        const uint64_t linearSamples = renderer.getComputeGpuSampleCount(false);
-        if (bvhSamples > 0)
-            ImGui::Text("Compute GPU with BVH: %.3f ms (%llu samples)",
-                        renderer.getComputeGpuTimeMs(true), static_cast<unsigned long long>(bvhSamples));
-        else
-            ImGui::TextUnformatted("Compute GPU with BVH: measuring...");
-        if (linearSamples > 0)
-            ImGui::Text("Compute GPU without BVH: %.3f ms (%llu samples)",
-                        renderer.getComputeGpuTimeMs(false), static_cast<unsigned long long>(linearSamples));
-        else
-            ImGui::TextUnformatted("Compute GPU without BVH: measuring...");
-        float fireflyClamp = renderer.getMaxSampleLuminance();
-        if (ImGui::SliderFloat("Firefly clamp", &fireflyClamp, 1.0f, 50.0f, "%.1f"))
-            renderer.setMaxSampleLuminance(fireflyClamp);
+    bool showBVH = renderer.isBVHShown();
+    if (ImGui::Checkbox("Show BVH bounds", &showBVH))
+        renderer.setShowBVH(showBVH);
+    if (renderer.getBVHRoot() != nullptr) {
+        const int maxDepth = getBVHMaxDepth(renderer.getBVHRoot());
+        int levelRange[2] = {std::min(renderer.getBVHMinimumLevel(), maxDepth),
+                             std::min(renderer.getBVHMaximumLevel(), maxDepth)};
+        if (levelRange[0] > levelRange[1])
+            levelRange[0] = levelRange[1];
+        if (ImGui::SliderInt2("BVH level range", levelRange, 0, maxDepth) ||
+            levelRange[0] != renderer.getBVHMinimumLevel() ||
+            levelRange[1] != renderer.getBVHMaximumLevel())
+            renderer.setBVHLevelRange(levelRange[0], levelRange[1]);
+    } else {
+        ImGui::TextUnformatted("BVH levels: waiting for scene upload");
     }
+    bool useBVH = renderer.isComputeBVHEnabled();
+    if (ImGui::Checkbox("Use BVH", &useBVH))
+        renderer.setComputeBVHEnabled(useBVH);
+    const uint64_t bvhSamples = renderer.getComputeGpuSampleCount(true);
+    const uint64_t linearSamples = renderer.getComputeGpuSampleCount(false);
+    if (bvhSamples > 0)
+        ImGui::Text("GPU with BVH: %.3f ms (%llu samples)",
+                    renderer.getComputeGpuTimeMs(true), static_cast<unsigned long long>(bvhSamples));
+    else
+        ImGui::TextUnformatted("GPU with BVH: measuring...");
+    if (linearSamples > 0)
+        ImGui::Text("GPU without BVH: %.3f ms (%llu samples)",
+                    renderer.getComputeGpuTimeMs(false), static_cast<unsigned long long>(linearSamples));
+    else
+        ImGui::TextUnformatted("GPU without BVH: measuring...");
+    float fireflyClamp = renderer.getMaxSampleLuminance();
+    if (ImGui::SliderFloat("Firefly clamp", &fireflyClamp, 1.0f, 50.0f, "%.1f"))
+        renderer.setMaxSampleLuminance(fireflyClamp);
     ImGui::End();
 
-    return false;
 }
 
 void DebugUI::drawViewport(Renderer& renderer) {
