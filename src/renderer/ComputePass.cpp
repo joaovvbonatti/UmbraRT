@@ -1,6 +1,7 @@
 #include "renderer/ComputePass.h"
 
 #include <glm/vec4.hpp>
+#include <cmath>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -112,6 +113,15 @@ ComputePass::ComputePass() {
         program = 0;
         throw std::runtime_error("Failed to link compute program:\n" + log);
     }
+
+    static constexpr const char* uniformNames[UniformCount] = {
+        "uResolution", "uSphereCount", "uBoxCount", "uPlaneCount", "uTriangleCount",
+        "uBVHNodeCount", "uEmitterCount", "uUseBVH", "uFrame", "uSampleCount",
+        "uMaxSampleLuminance", "uCameraPosition", "uCameraForward", "uCameraRight",
+        "uCameraUp", "uCameraScale", "uSkyColor", "uSkyHorizon", "uSkyIntensity"
+    };
+    for (int i = 0; i < UniformCount; ++i)
+        uniformLocations[i] = glGetUniformLocation(program, uniformNames[i]);
 }
 
 ComputePass::~ComputePass() {
@@ -262,25 +272,25 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glBindImageTexture(0, accumulationTextures[outputIndex], 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     glBindImageTexture(1, accumulationTextures[currentAccumulationIndex], 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
     glBindImageTexture(2, displayTexture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
-    glUniform2i(glGetUniformLocation(program, "uResolution"), width, height);
-    glUniform1i(glGetUniformLocation(program, "uSphereCount"), static_cast<GLint>(scene.spheres.size()));
-    glUniform1i(glGetUniformLocation(program, "uBoxCount"), static_cast<GLint>(scene.boxes.size()));
-    glUniform1i(glGetUniformLocation(program, "uPlaneCount"), static_cast<GLint>(scene.planes.size()));
-    glUniform1i(glGetUniformLocation(program, "uTriangleCount"), static_cast<GLint>(scene.triangles.size()));
-    glUniform1i(glGetUniformLocation(program, "uBVHNodeCount"), bvhNodeCount);
-    glUniform1i(glGetUniformLocation(program, "uEmitterCount"), emitterCount);
-    glUniform1i(glGetUniformLocation(program, "uUseBVH"), useBVH ? 1 : 0);
-    glUniform1i(glGetUniformLocation(program, "uFrame"), sampleCount);
-    glUniform1i(glGetUniformLocation(program, "uSampleCount"), sampleCount + 1);
-    glUniform1f(glGetUniformLocation(program, "uMaxSampleLuminance"), maxSampleLuminance);
-    glUniform3f(glGetUniformLocation(program, "uCameraPosition"), scene.camera.position.x, scene.camera.position.y, scene.camera.position.z);
-    glUniform3f(glGetUniformLocation(program, "uCameraForward"), scene.camera.forward.x, scene.camera.forward.y, scene.camera.forward.z);
-    glUniform3f(glGetUniformLocation(program, "uCameraRight"), scene.camera.right.x, scene.camera.right.y, scene.camera.right.z);
-    glUniform3f(glGetUniformLocation(program, "uCameraUp"), scene.camera.up.x, scene.camera.up.y, scene.camera.up.z);
-    glUniform1f(glGetUniformLocation(program, "uCameraFov"), scene.camera.fov);
-    glUniform3f(glGetUniformLocation(program, "uSkyColor"), scene.skyColor.x, scene.skyColor.y, scene.skyColor.z);
-    glUniform3f(glGetUniformLocation(program, "uSkyHorizon"), scene.skyHorizon.x, scene.skyHorizon.y, scene.skyHorizon.z);
-    glUniform1f(glGetUniformLocation(program, "uSkyIntensity"), scene.skyIntensity);
+    glUniform2i(uniformLocations[UResolution], width, height);
+    glUniform1i(uniformLocations[USphereCount], static_cast<GLint>(scene.spheres.size()));
+    glUniform1i(uniformLocations[UBoxCount], static_cast<GLint>(scene.boxes.size()));
+    glUniform1i(uniformLocations[UPlaneCount], static_cast<GLint>(scene.planes.size()));
+    glUniform1i(uniformLocations[UTriangleCount], static_cast<GLint>(scene.triangles.size()));
+    glUniform1i(uniformLocations[UBVHNodeCount], bvhNodeCount);
+    glUniform1i(uniformLocations[UEmitterCount], emitterCount);
+    glUniform1i(uniformLocations[UUseBVH], useBVH ? 1 : 0);
+    glUniform1i(uniformLocations[UFrame], sampleCount);
+    glUniform1i(uniformLocations[USampleCount], sampleCount + 1);
+    glUniform1f(uniformLocations[UMaxSampleLuminance], maxSampleLuminance);
+    glUniform3f(uniformLocations[UCameraPosition], scene.camera.position.x, scene.camera.position.y, scene.camera.position.z);
+    glUniform3f(uniformLocations[UCameraForward], scene.camera.forward.x, scene.camera.forward.y, scene.camera.forward.z);
+    glUniform3f(uniformLocations[UCameraRight], scene.camera.right.x, scene.camera.right.y, scene.camera.right.z);
+    glUniform3f(uniformLocations[UCameraUp], scene.camera.up.x, scene.camera.up.y, scene.camera.up.z);
+    glUniform1f(uniformLocations[UCameraScale], std::tan(scene.camera.fov * 0.00872664625997f));
+    glUniform3f(uniformLocations[USkyColor], scene.skyColor.x, scene.skyColor.y, scene.skyColor.z);
+    glUniform3f(uniformLocations[USkyHorizon], scene.skyHorizon.x, scene.skyHorizon.y, scene.skyHorizon.z);
+    glUniform1f(uniformLocations[USkyIntensity], scene.skyIntensity);
     for (int i = 0; i < queryCount; ++i) {
         if (!queryPending[i])
             continue;

@@ -22,10 +22,18 @@ public:
     const BVHNode* getBVHRoot() const { return bvh.getRoot(); }
 
 private:
+    enum UniformIndex {
+        UResolution, USphereCount, UBoxCount, UPlaneCount, UTriangleCount,
+        UBVHNodeCount, UEmitterCount, UUseBVH, UFrame, USampleCount,
+        UMaxSampleLuminance, UCameraPosition, UCameraForward, UCameraRight,
+        UCameraUp, UCameraScale, USkyColor, USkyHorizon, USkyIntensity,
+        UniformCount
+    };
     void resize(int width, int height);
     void uploadScene(const Scene& scene);
 
     GLuint program = 0;
+    GLint uniformLocations[UniformCount]{};
     GLuint accumulationTextures[2]{};
     GLuint displayTexture = 0;
     GLuint sceneBuffers[6]{};

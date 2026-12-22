@@ -63,7 +63,7 @@ uniform vec3 uCameraPosition;
 uniform vec3 uCameraForward;
 uniform vec3 uCameraRight;
 uniform vec3 uCameraUp;
-uniform float uCameraFov;
+uniform float uCameraScale;
 uniform vec3 uSkyColor;
 uniform vec3 uSkyHorizon;
 uniform float uSkyIntensity;
@@ -362,10 +362,9 @@ Ray generatePrimaryRay(ivec2 pixel, inout Sampler sampler) {
     vec2 uv = (vec2(pixel) + vec2(0.5) + jitter) / vec2(uResolution);
     uv = uv * 2.0 - 1.0;
     uv.x *= float(uResolution.x) / float(uResolution.y);
-    float scale = tan(radians(uCameraFov * 0.5));
     Ray ray;
     ray.origin = uCameraPosition;
-    ray.direction = normalize(uCameraForward + uv.x * scale * uCameraRight + uv.y * scale * uCameraUp);
+    ray.direction = normalize(uCameraForward + uv.x * uCameraScale * uCameraRight + uv.y * uCameraScale * uCameraUp);
     return ray;
 }
 
