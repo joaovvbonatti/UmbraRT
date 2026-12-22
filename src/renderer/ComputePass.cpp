@@ -79,7 +79,7 @@ void uploadBuffer(GLuint buffer, GLuint binding, const std::vector<T>& values) {
 }
 
 ComputePass::ComputePass() {
-    glGenBuffers(4, sceneBuffers);
+    glGenBuffers(5, sceneBuffers);
     const std::string source = readFile("shaders/compute.comp");
     const GLuint shader = glCreateShader(GL_COMPUTE_SHADER);
     const char* sourceText = source.c_str();
@@ -115,10 +115,11 @@ ComputePass::~ComputePass() {
     glDeleteTextures(2, accumulationTextures);
     if (displayTexture != 0)
         glDeleteTextures(1, &displayTexture);
-    glDeleteBuffers(4, sceneBuffers);
+    glDeleteBuffers(5, sceneBuffers);
 }
 
 void ComputePass::uploadScene(const Scene& scene) {
+    bvh.build(scene);
     std::vector<GpuSphere> spheres;
     spheres.reserve(scene.spheres.size());
     for (const Sphere& sphere : scene.spheres) {
@@ -157,6 +158,7 @@ void ComputePass::uploadScene(const Scene& scene) {
     uploadBuffer(sceneBuffers[1], 1, boxes);
     uploadBuffer(sceneBuffers[2], 2, planes);
     uploadBuffer(sceneBuffers[3], 3, triangles);
+    uploadBuffer(sceneBuffers[4], 4, bvh.linearize());
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 }
 

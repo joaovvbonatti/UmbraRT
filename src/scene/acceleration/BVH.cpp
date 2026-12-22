@@ -62,6 +62,30 @@ void BVH::build(const Scene& scene) {
         std::cout << "  <empty>\n";
 }
 
+std::vector<LinearBVHNode> BVH::linearize() const {
+    std::vector<LinearBVHNode> nodes;
+    if (root)
+        linearizeNode(root.get(), nodes);
+    return nodes;
+}
+
+int BVH::linearizeNode(const BVHNode* node, std::vector<LinearBVHNode>& nodes) const {
+    const int nodeIndex = static_cast<int>(nodes.size());
+    nodes.push_back({glm::vec4(node->bounds.min, 0.0f), glm::vec4(node->bounds.max, 0.0f), glm::ivec4(0)});
+
+    if (node->isLeaf()) {
+        const PrimitiveRef& primitive = node->primitives.front();
+        nodes[nodeIndex].data = glm::ivec4(-1, -1, static_cast<int>(primitive.type),
+                                           static_cast<int>(primitive.index));
+    } else {
+        const int leftIndex = linearizeNode(node->left.get(), nodes);
+        const int rightIndex = linearizeNode(node->right.get(), nodes);
+        nodes[nodeIndex].data = glm::ivec4(leftIndex, rightIndex, -1, 0);
+    }
+
+    return nodeIndex;
+}
+
 std::unique_ptr<BVHNode> BVH::buildRecursive(uint32_t start, uint32_t end) {
     auto node = std::make_unique<BVHNode>();
     for (uint32_t i = start; i < end; ++i)

@@ -34,10 +34,17 @@ struct Triangle {
     vec4 n2;
 };
 
+struct BVHNode {
+    vec4 boundsMin;
+    vec4 boundsMax;
+    ivec4 data; // internal: left, right, -1, 0; leaf: -1, -1, type, index
+};
+
 layout(std430, binding = 0) readonly buffer SphereBuffer { Sphere spheres[]; };
 layout(std430, binding = 1) readonly buffer BoxBuffer { Box boxes[]; };
 layout(std430, binding = 2) readonly buffer PlaneBuffer { Plane planes[]; };
 layout(std430, binding = 3) readonly buffer TriangleBuffer { Triangle triangles[]; };
+layout(std430, binding = 4) readonly buffer BVHBuffer { BVHNode bvhNodes[]; };
 
 uniform ivec2 uResolution;
 uniform int uSphereCount;

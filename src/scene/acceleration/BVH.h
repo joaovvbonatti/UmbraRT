@@ -3,12 +3,22 @@
 #include <memory>
 #include <vector>
 
+#include "glm/vec4.hpp"
 #include "BVHNode.h"
 #include "scene/Scene.h"
+
+// data: internal node = (left child, right child, -1, 0);
+// leaf = (-1, -1, primitive type, primitive index).
+struct LinearBVHNode {
+    glm::vec4 boundsMin;
+    glm::vec4 boundsMax;
+    glm::ivec4 data;
+};
 
 class BVH {
     public:
     void build(const Scene& scene);
+    std::vector<LinearBVHNode> linearize() const;
 
     const BVHNode* getRoot() const {
         return root.get();
@@ -22,4 +32,5 @@ private:
     std::vector<AABB> primitiveBounds;
 
     std::unique_ptr<BVHNode> buildRecursive(uint32_t start, uint32_t end);
+    int linearizeNode(const BVHNode* node, std::vector<LinearBVHNode>& nodes) const;
 };

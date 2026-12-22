@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glad/gl.h"
+#include "scene/acceleration/BVH.h"
 #include "scene/Scene.h"
 
 class ComputePass {
@@ -22,7 +23,8 @@ private:
     GLuint program = 0;
     GLuint accumulationTextures[2]{};
     GLuint displayTexture = 0;
-    GLuint sceneBuffers[4]{};
+    GLuint sceneBuffers[5]{};
+    BVH bvh;
     int width = 0;
     int height = 0;
     int currentAccumulationIndex = 0;
