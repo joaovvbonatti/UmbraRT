@@ -80,6 +80,7 @@ void uploadBuffer(GLuint buffer, GLuint binding, const std::vector<T>& values) {
 
 ComputePass::ComputePass() {
     glGenBuffers(5, sceneBuffers);
+    glGenQueries(queryCount, timeQueries);
     const std::string source = readFile("shaders/compute.comp");
     const GLuint shader = glCreateShader(GL_COMPUTE_SHADER);
     const char* sourceText = source.c_str();
@@ -116,6 +117,24 @@ ComputePass::~ComputePass() {
     if (displayTexture != 0)
         glDeleteTextures(1, &displayTexture);
     glDeleteBuffers(5, sceneBuffers);
+    glDeleteQueries(queryCount, timeQueries);
+}
+
+void ComputePass::setUseBVH(bool enabled) {
+    if (useBVH == enabled)
+        return;
+    useBVH = enabled;
+    sampleCount = 0;
+    currentAccumulationIndex = 0;
+}
+
+double ComputePass::getAverageGpuTimeMs(bool withBVH) const {
+    const int index = withBVH ? 1 : 0;
+    return gpuSampleCount[index] == 0 ? 0.0 : gpuTimeTotalMs[index] / gpuSampleCount[index];
+}
+
+uint64_t ComputePass::getGpuSampleCount(bool withBVH) const {
+    return gpuSampleCount[withBVH ? 1 : 0];
 }
 
 void ComputePass::uploadScene(const Scene& scene) {
@@ -158,7 +177,9 @@ void ComputePass::uploadScene(const Scene& scene) {
     uploadBuffer(sceneBuffers[1], 1, boxes);
     uploadBuffer(sceneBuffers[2], 2, planes);
     uploadBuffer(sceneBuffers[3], 3, triangles);
-    uploadBuffer(sceneBuffers[4], 4, bvh.linearize());
+    const std::vector<LinearBVHNode> linearBVH = bvh.linearize();
+    bvhNodeCount = static_cast<int>(linearBVH.size());
+    uploadBuffer(sceneBuffers[4], 4, linearBVH);
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 }
 
@@ -209,8 +230,12 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
         return accumulationTextures[currentAccumulationIndex];
 
     resize(newWidth, newHeight);
-    if (scene.isDirty()) {
+    if (!sceneUploaded || scene.isGeometryDirty()) {
         uploadScene(scene);
+        sceneUploaded = true;
+        sampleCount = 0;
+        currentAccumulationIndex = 0;
+    } else if (scene.isDirty()) {
         sampleCount = 0;
         currentAccumulationIndex = 0;
     }
@@ -225,6 +250,8 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform1i(glGetUniformLocation(program, "uBoxCount"), static_cast<GLint>(scene.boxes.size()));
     glUniform1i(glGetUniformLocation(program, "uPlaneCount"), static_cast<GLint>(scene.planes.size()));
     glUniform1i(glGetUniformLocation(program, "uTriangleCount"), static_cast<GLint>(scene.triangles.size()));
+    glUniform1i(glGetUniformLocation(program, "uBVHNodeCount"), bvhNodeCount);
+    glUniform1i(glGetUniformLocation(program, "uUseBVH"), useBVH ? 1 : 0);
     glUniform1i(glGetUniformLocation(program, "uFrame"), sampleCount);
     glUniform1i(glGetUniformLocation(program, "uSampleCount"), sampleCount + 1);
     glUniform1f(glGetUniformLocation(program, "uMaxSampleLuminance"), maxSampleLuminance);
@@ -236,8 +263,39 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform3f(glGetUniformLocation(program, "uSkyColor"), scene.skyColor.x, scene.skyColor.y, scene.skyColor.z);
     glUniform3f(glGetUniformLocation(program, "uSkyHorizon"), scene.skyHorizon.x, scene.skyHorizon.y, scene.skyHorizon.z);
     glUniform1f(glGetUniformLocation(program, "uSkyIntensity"), scene.skyIntensity);
+    for (int i = 0; i < queryCount; ++i) {
+        if (!queryPending[i])
+            continue;
+        GLuint available = GL_FALSE;
+        glGetQueryObjectuiv(timeQueries[i], GL_QUERY_RESULT_AVAILABLE, &available);
+        if (available == GL_TRUE) {
+            GLuint64 elapsedNanoseconds = 0;
+            glGetQueryObjectui64v(timeQueries[i], GL_QUERY_RESULT, &elapsedNanoseconds);
+            const int mode = queryUsedBVH[i] ? 1 : 0;
+            gpuTimeTotalMs[mode] += static_cast<double>(elapsedNanoseconds) / 1'000'000.0;
+            ++gpuSampleCount[mode];
+            queryPending[i] = false;
+        }
+    }
+
+    int activeQuery = -1;
+    for (int offset = 0; offset < queryCount; ++offset) {
+        const int candidate = (nextQuery + offset) % queryCount;
+        if (!queryPending[candidate]) {
+            activeQuery = candidate;
+            break;
+        }
+    }
+    if (activeQuery >= 0)
+        glBeginQuery(GL_TIME_ELAPSED, timeQueries[activeQuery]);
     glDispatchCompute((static_cast<GLuint>(width) + 15) / 16,
                       (static_cast<GLuint>(height) + 15) / 16, 1);
+    if (activeQuery >= 0) {
+        glEndQuery(GL_TIME_ELAPSED);
+        queryPending[activeQuery] = true;
+        queryUsedBVH[activeQuery] = useBVH;
+        nextQuery = (activeQuery + 1) % queryCount;
+    }
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
     glBindImageTexture(0, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     glBindImageTexture(1, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);

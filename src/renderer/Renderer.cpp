@@ -17,10 +17,10 @@ void Renderer::render(Scene& scene) {
     if (!hasLastCamera || scene.camera != lastCamera) {
         lastCamera = scene.camera;
         hasLastCamera = true;
-        scene.markDirty();
+        scene.markRenderDirty();
     }
     if (hasLastRenderMode && lastRenderModeWasCompute != computeMode)
-        scene.markDirty();
+        scene.markRenderDirty();
     hasLastRenderMode = true;
     lastRenderModeWasCompute = computeMode;
 

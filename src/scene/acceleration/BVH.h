@@ -7,8 +7,8 @@
 #include "BVHNode.h"
 #include "scene/Scene.h"
 
-// data: internal node = (left child, right child, -1, 0);
-// leaf = (-1, -1, primitive type, primitive index).
+// data: internal node = (left child, right child, -1, escape node);
+// leaf = (escape node, primitive index, primitive type, -1).
 struct LinearBVHNode {
     glm::vec4 boundsMin;
     glm::vec4 boundsMax;

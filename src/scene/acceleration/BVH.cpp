@@ -75,12 +75,14 @@ int BVH::linearizeNode(const BVHNode* node, std::vector<LinearBVHNode>& nodes) c
 
     if (node->isLeaf()) {
         const PrimitiveRef& primitive = node->primitives.front();
-        nodes[nodeIndex].data = glm::ivec4(-1, -1, static_cast<int>(primitive.type),
-                                           static_cast<int>(primitive.index));
+        nodes[nodeIndex].data = glm::ivec4(static_cast<int>(nodes.size()),
+                                           static_cast<int>(primitive.index),
+                                           static_cast<int>(primitive.type), -1);
     } else {
         const int leftIndex = linearizeNode(node->left.get(), nodes);
         const int rightIndex = linearizeNode(node->right.get(), nodes);
-        nodes[nodeIndex].data = glm::ivec4(leftIndex, rightIndex, -1, 0);
+        const int escapeIndex = static_cast<int>(nodes.size());
+        nodes[nodeIndex].data = glm::ivec4(leftIndex, rightIndex, -1, escapeIndex);
     }
 
     return nodeIndex;
@@ -112,7 +114,8 @@ std::unique_ptr<BVHNode> BVH::buildRecursive(uint32_t start, uint32_t end) {
     }
 
     // When all centers fall on one side, split the range in half to keep progress.
-    if (split == start || split == end)
+    const uint32_t count = end - start;
+    if (split == start || split == end || split - start < count / 4 || end - split < count / 4)
         split = start + (end - start) / 2;
 
     node->left = buildRecursive(start, split);

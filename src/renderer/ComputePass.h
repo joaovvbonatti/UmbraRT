@@ -15,6 +15,11 @@ public:
     GLuint execute(Scene& scene, int width, int height);
     void setMaxSampleLuminance(float luminance);
     float getMaxSampleLuminance() const { return maxSampleLuminance; }
+    void setUseBVH(bool enabled);
+    bool getUseBVH() const { return useBVH; }
+    double getAverageGpuTimeMs(bool withBVH) const;
+    uint64_t getGpuSampleCount(bool withBVH) const;
+    const BVHNode* getBVHRoot() const { return bvh.getRoot(); }
 
 private:
     void resize(int width, int height);
@@ -25,6 +30,16 @@ private:
     GLuint displayTexture = 0;
     GLuint sceneBuffers[5]{};
     BVH bvh;
+    int bvhNodeCount = 0;
+    bool sceneUploaded = false;
+    bool useBVH = true;
+    static constexpr int queryCount = 8;
+    GLuint timeQueries[queryCount]{};
+    bool queryPending[queryCount]{};
+    bool queryUsedBVH[queryCount]{};
+    int nextQuery = 0;
+    double gpuTimeTotalMs[2]{};
+    uint64_t gpuSampleCount[2]{};
     int width = 0;
     int height = 0;
     int currentAccumulationIndex = 0;
