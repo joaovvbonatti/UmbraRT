@@ -100,7 +100,7 @@ void uploadBuffer(GLuint buffer, GLuint binding, const std::vector<T>& values) {
 }
 
 ComputePass::ComputePass() {
-    glGenBuffers(8, sceneBuffers);
+    glGenBuffers(10, sceneBuffers);
     const std::string source = readFile("shaders/compute.comp");
     const GLuint shader = glCreateShader(GL_COMPUTE_SHADER);
     const char* sourceText = source.c_str();
@@ -130,7 +130,7 @@ ComputePass::ComputePass() {
     }
 
     static constexpr const char* uniformNames[UniformCount] = {
-        "uResolution", "uSphereCount", "uBoxCount", "uCylinderCount", "uPlaneCount", "uTriangleCount",
+        "uResolution", "uSphereCount", "uBoxCount", "uCylinderCount", "uConeCount", "uCapsuleCount", "uPlaneCount", "uTriangleCount",
         "uBVHNodeCount", "uEmitterCount", "uUseBVH", "uFrame", "uSampleCount",
         "uMaxSampleLuminance", "uCameraPosition", "uCameraForward", "uCameraRight",
         "uCameraUp", "uCameraScale", "uSkyColor", "uSkyHorizon", "uSkyIntensity",
@@ -146,7 +146,7 @@ ComputePass::~ComputePass() {
     glDeleteTextures(2, accumulationTextures);
     if (displayTexture != 0)
         glDeleteTextures(1, &displayTexture);
-    glDeleteBuffers(8, sceneBuffers);
+    glDeleteBuffers(10, sceneBuffers);
 }
 
 void ComputePass::setUseBVH(bool enabled) {
@@ -204,6 +204,20 @@ void ComputePass::uploadScene(const Scene& scene) {
             glm::vec4(cylinder.material.albedo, cylinder.material.emission),
             glm::vec4(cylinder.material.type, cylinder.material.roughness, cylinder.material.ior, 0.0f)});
     }
+    std::vector<GpuCylinder> cones;
+    cones.reserve(scene.cones.size());
+    for (const Cone& cone : scene.cones) {
+        cones.push_back({glm::vec4(cone.position, cone.radius), glm::vec4(cone.height, 0, 0, 0),
+            glm::vec4(cone.material.albedo, cone.material.emission),
+            glm::vec4(cone.material.type, cone.material.roughness, cone.material.ior, 0.0f)});
+    }
+    std::vector<GpuCylinder> capsules;
+    capsules.reserve(scene.capsules.size());
+    for (const Capsule& capsule : scene.capsules) {
+        capsules.push_back({glm::vec4(capsule.position, capsule.radius), glm::vec4(capsule.height, 0, 0, 0),
+            glm::vec4(capsule.material.albedo, capsule.material.emission),
+            glm::vec4(capsule.material.type, capsule.material.roughness, capsule.material.ior, 0.0f)});
+    }
 
     std::vector<GpuPlane> planes;
     planes.reserve(scene.planes.size());
@@ -242,6 +256,8 @@ void ComputePass::uploadScene(const Scene& scene) {
     uploadBuffer(sceneBuffers[2], 2, planes);
     uploadBuffer(sceneBuffers[3], 3, triangles);
     uploadBuffer(sceneBuffers[7], 7, cylinders);
+    uploadBuffer(sceneBuffers[8], 8, cones);
+    uploadBuffer(sceneBuffers[9], 9, capsules);
     std::vector<LinearBVHPrimitive> bvhPrimitives;
     const std::vector<LinearBVHNode> linearBVH = bvh.linearize(bvhPrimitives);
     std::vector<GpuBVHPrimitive> gpuBVHPrimitives;
@@ -325,6 +341,8 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform1i(uniformLocations[USphereCount], static_cast<GLint>(scene.spheres.size()));
     glUniform1i(uniformLocations[UBoxCount], static_cast<GLint>(scene.boxes.size()));
     glUniform1i(uniformLocations[UCylinderCount], static_cast<GLint>(scene.cylinders.size()));
+    glUniform1i(uniformLocations[UConeCount], static_cast<GLint>(scene.cones.size()));
+    glUniform1i(uniformLocations[UCapsuleCount], static_cast<GLint>(scene.capsules.size()));
     glUniform1i(uniformLocations[UPlaneCount], static_cast<GLint>(scene.planes.size()));
     glUniform1i(uniformLocations[UTriangleCount], static_cast<GLint>(scene.triangles.size()));
     glUniform1i(uniformLocations[UBVHNodeCount], bvhNodeCount);

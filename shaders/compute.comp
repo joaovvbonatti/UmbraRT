@@ -61,11 +61,15 @@ struct EmitterRef { ivec4 data; };
 layout(std430, binding = 5) readonly buffer EmitterBuffer { EmitterRef emitters[]; };
 layout(std430, binding = 6) readonly buffer BVHPrimitiveBuffer { BVHPrimitiveRef bvhPrimitives[]; };
 layout(std430, binding = 7) readonly buffer CylinderBuffer { Cylinder cylinders[]; };
+layout(std430, binding = 8) readonly buffer ConeBuffer { Cylinder cones[]; };
+layout(std430, binding = 9) readonly buffer CapsuleBuffer { Cylinder capsules[]; };
 
 uniform ivec2 uResolution;
 uniform int uSphereCount;
 uniform int uBoxCount;
 uniform int uCylinderCount;
+uniform int uConeCount;
+uniform int uCapsuleCount;
 uniform int uPlaneCount;
 uniform int uTriangleCount;
 uniform int uBVHNodeCount;
@@ -327,6 +331,89 @@ bool intersectCylinder(Ray ray, Cylinder cylinder, out HitInfo result) {
     return true;
 }
 
+bool intersectCone(Ray ray, Cylinder cone, out HitInfo result) {
+    float radius = max(cone.positionRadius.w, 0.0);
+    float height = max(cone.dimensions.x, 0.0);
+    if (radius <= 0.0 || height <= 0.0) return false;
+    vec3 o = ray.origin - cone.positionRadius.xyz;
+    float halfH = height * 0.5;
+    float k = radius / height;
+    float q = halfH - o.y;
+    float dy = -ray.direction.y;
+    float a = dot(ray.direction.xz, ray.direction.xz) - k*k*dy*dy;
+    float b = 2.0 * (dot(o.xz, ray.direction.xz) - k*k*q*dy);
+    float c = dot(o.xz, o.xz) - k*k*q*q;
+    float best = 1e30;
+    vec3 normal = vec3(0.0);
+    if (abs(a) > 1e-8) {
+        float disc = b*b - 4.0*a*c;
+        if (disc >= 0.0) {
+            float roots[2] = float[2]((-b-sqrt(disc))/(2.0*a), (-b+sqrt(disc))/(2.0*a));
+            for (int i=0; i<2; ++i) {
+                float t = roots[i];
+                vec3 p = o + ray.direction*t;
+                if (t > EPSILON && t < best && p.y >= -halfH && p.y <= halfH) {
+                    best = t;
+                    normal = normalize(vec3(p.x, k*k*(halfH-p.y), p.z));
+                }
+            }
+        }
+    }
+    if (abs(ray.direction.y) > 1e-8) {
+        float t = (-halfH-o.y)/ray.direction.y;
+        vec3 p = o + ray.direction*t;
+        if (t > EPSILON && t < best && dot(p.xz,p.xz) <= radius*radius) {
+            best=t; normal=vec3(0,-1,0);
+        }
+    }
+    if (best == 1e30) return false;
+    result.t=best; result.position=ray.origin+ray.direction*best; result.normal=normal;
+    result.albedo=cone.albedoEmission.xyz; result.emission=cone.albedoEmission.w;
+    result.materialType=int(cone.materialProperties.x); result.roughness=cone.materialProperties.y;
+    result.ior=cone.materialProperties.z; result.emitterArea=0.0; result.hit=true;
+    return true;
+}
+
+bool intersectCapsule(Ray ray, Cylinder capsule, out HitInfo result) {
+    float radius=max(capsule.positionRadius.w,0.0);
+    if (radius <= 0.0) return false;
+    float halfSegment=max(max(capsule.dimensions.x,2.0*radius)*0.5-radius,0.0);
+    vec3 o=ray.origin-capsule.positionRadius.xyz;
+    float best=1e30; vec3 normal=vec3(0.0);
+    float a=dot(ray.direction.xz,ray.direction.xz);
+    if (a>1e-8) {
+        float b=dot(o.xz,ray.direction.xz);
+        float c=dot(o.xz,o.xz)-radius*radius;
+        float disc=b*b-a*c;
+        if (disc>=0.0) for(int i=0;i<2;++i) {
+            float t=(-b+(i==0?-sqrt(disc):sqrt(disc)))/a;
+            float y=o.y+t*ray.direction.y;
+            if(t>EPSILON && t<best && abs(y)<=halfSegment) {
+                best=t; vec3 p=o+t*ray.direction; normal=normalize(vec3(p.x,0,p.z));
+            }
+        }
+    }
+    for(int cap=0;cap<2;++cap) {
+        float centerY=cap==0?-halfSegment:halfSegment;
+        vec3 oc=o-vec3(0,centerY,0);
+        float b=dot(oc,ray.direction); float c=dot(oc,oc)-radius*radius;
+        float disc=b*b-dot(ray.direction,ray.direction)*c;
+        if(disc<0.0) continue;
+        for(int side=0;side<2;++side) {
+            float t=(-b+(side==0?-sqrt(disc):sqrt(disc)))/dot(ray.direction,ray.direction);
+            vec3 p=o+t*ray.direction;
+            bool correctHemisphere=cap==0?p.y<=-halfSegment:p.y>=halfSegment;
+            if(t>EPSILON && t<best && correctHemisphere) { best=t; normal=normalize(p-vec3(0,centerY,0)); }
+        }
+    }
+    if(best==1e30) return false;
+    result.t=best; result.position=ray.origin+ray.direction*best;
+    result.normal=normal; result.albedo=capsule.albedoEmission.xyz; result.emission=capsule.albedoEmission.w;
+    result.materialType=int(capsule.materialProperties.x); result.roughness=capsule.materialProperties.y;
+    result.ior=capsule.materialProperties.z; result.emitterArea=0.0; result.hit=true;
+    return true;
+}
+
 bool intersectBox(Ray ray, Box box, out HitInfo result) {
     vec3 origin = ray.origin;
     vec3 direction = ray.direction;
@@ -512,6 +599,10 @@ void traceLinearPrimitives(Ray ray, inout HitInfo closestHit) {
         if (intersectCylinder(ray, cylinders[i], candidate) && candidate.t < closestHit.t)
             closestHit = candidate;
     }
+    for (int i = 0; i < uConeCount; ++i)
+        if (intersectCone(ray, cones[i], candidate) && candidate.t < closestHit.t) closestHit = candidate;
+    for (int i = 0; i < uCapsuleCount; ++i)
+        if (intersectCapsule(ray, capsules[i], candidate) && candidate.t < closestHit.t) closestHit = candidate;
     for (int i = 0; i < uTriangleCount; ++i) {
         if (intersectTriangle(ray, triangles[i], candidate) && candidate.t < closestHit.t)
             closestHit = candidate;
@@ -550,7 +641,11 @@ void traceBVH(Ray ray, inout HitInfo closestHit) {
                     hit = intersectBox(ray, boxes[primitiveIndex], candidate);
                 else if (primitive.x == 2 && primitiveIndex >= 0 && primitiveIndex < uCylinderCount)
                     hit = intersectCylinder(ray, cylinders[primitiveIndex], candidate);
-                else if (primitive.x == 3 && primitiveIndex >= 0 && primitiveIndex < uTriangleCount)
+                else if (primitive.x == 3 && primitiveIndex >= 0 && primitiveIndex < uConeCount)
+                    hit = intersectCone(ray, cones[primitiveIndex], candidate);
+                else if (primitive.x == 4 && primitiveIndex >= 0 && primitiveIndex < uCapsuleCount)
+                    hit = intersectCapsule(ray, capsules[primitiveIndex], candidate);
+                else if (primitive.x == 5 && primitiveIndex >= 0 && primitiveIndex < uTriangleCount)
                     hit = intersectTriangle(ray, triangles[primitiveIndex], candidate);
                 if (hit && candidate.t < closestHit.t)
                     closestHit = candidate;
@@ -708,6 +803,10 @@ bool traceOccluded(Ray ray, float maxDistance) {
         for (int i = 0; i < uCylinderCount; ++i)
             if (intersectCylinder(ray, cylinders[i], cylinderHit) && cylinderHit.t < maxDistance)
                 return true;
+        for (int i = 0; i < uConeCount; ++i)
+            if (intersectCone(ray, cones[i], cylinderHit) && cylinderHit.t < maxDistance) return true;
+        for (int i = 0; i < uCapsuleCount; ++i)
+            if (intersectCapsule(ray, capsules[i], cylinderHit) && cylinderHit.t < maxDistance) return true;
         for (int i = 0; i < uTriangleCount; ++i)
             if (occludesTriangle(ray, triangles[i], maxDistance))
                 return true;
@@ -740,7 +839,11 @@ bool traceOccluded(Ray ray, float maxDistance) {
                 else if (primitive.x == 2 && index >= 0 && index < uCylinderCount) {
                     HitInfo cylinderHit;
                     hit = intersectCylinder(ray, cylinders[index], cylinderHit) && cylinderHit.t < maxDistance;
-                } else if (primitive.x == 3 && index >= 0 && index < uTriangleCount)
+                } else if (primitive.x == 3 && index >= 0 && index < uConeCount) {
+                    HitInfo primitiveHit; hit = intersectCone(ray, cones[index], primitiveHit) && primitiveHit.t < maxDistance;
+                } else if (primitive.x == 4 && index >= 0 && index < uCapsuleCount) {
+                    HitInfo primitiveHit; hit = intersectCapsule(ray, capsules[index], primitiveHit) && primitiveHit.t < maxDistance;
+                } else if (primitive.x == 5 && index >= 0 && index < uTriangleCount)
                     hit = occludesTriangle(ray, triangles[index], maxDistance);
                 if (hit)
                     return true;

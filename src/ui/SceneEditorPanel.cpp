@@ -93,6 +93,22 @@ bool drawCylinderEditor(Cylinder& cylinder) {
     return changed;
 }
 
+bool drawConeEditor(Cone& cone) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(cone.position), 0.1f);
+    changed |= ImGui::DragFloat("Radius", &cone.radius, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Height", &cone.height, 0.01f, 0.001f, FLT_MAX);
+    changed |= drawMaterialEditor(cone.material);
+    return changed;
+}
+
+bool drawCapsuleEditor(Capsule& capsule) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(capsule.position), 0.1f);
+    changed |= ImGui::DragFloat("Radius", &capsule.radius, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Total height", &capsule.height, 0.01f, 0.001f, FLT_MAX);
+    changed |= drawMaterialEditor(capsule.material);
+    return changed;
+}
+
 bool drawMaterialEditor(Material& material) {
     bool changed = ImGui::ColorEdit3("Albedo", glm::value_ptr(material.albedo));
     changed |= ImGui::DragFloat("Emission", &material.emission, 0.1f, 0.0f, FLT_MAX);
@@ -138,6 +154,20 @@ bool SceneEditorPanel::draw(Scene& scene) {
             cylinder.position = glm::vec3(0, 1, 0);
             cylinder.material = Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 0.0, 0.0);
             scene.cylinders.push_back(cylinder);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Cone")) {
+            Cone cone;
+            cone.position = glm::vec3(0, 1, 0);
+            cone.material = Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 0.0, 1.5);
+            scene.cones.push_back(cone);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Capsule")) {
+            Capsule capsule;
+            capsule.position = glm::vec3(0, 1, 0);
+            capsule.material = Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 0.0, 1.5);
+            scene.capsules.push_back(capsule);
             changed = true;
         }
 
@@ -242,6 +272,31 @@ bool SceneEditorPanel::draw(Scene& scene) {
                 scene.cylinders.erase(scene.cylinders.begin() + i);
                 changed = true;
             } else ++i;
+        }
+    }
+
+    if (ImGui::CollapsingHeader("Cones")) {
+        for (size_t i = 0; i < scene.cones.size();) {
+            ImGui::PushID("Cone"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Cone " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawConeEditor(scene.cones[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup();
+            }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.cones.erase(scene.cones.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Capsules")) {
+        for (size_t i = 0; i < scene.capsules.size();) {
+            ImGui::PushID("Capsule"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Capsule " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawCapsuleEditor(scene.capsules[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup();
+            }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.capsules.erase(scene.capsules.begin() + i); changed = true; } else ++i;
         }
     }
 

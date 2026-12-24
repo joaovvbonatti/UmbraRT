@@ -241,6 +241,18 @@ Scene primitiveShowcase() {
     scene.cylinders.back().height = 2.4f;
     scene.cylinders.back().material = gold;
 
+    scene.cones.emplace_back();
+    scene.cones.back().position = glm::vec3(4.9f, 1.4f, -3.1f);
+    scene.cones.back().radius = 0.9f;
+    scene.cones.back().height = 2.8f;
+    scene.cones.back().material = Material(Material::DIFFUSE, glm::vec3(0.72f, 0.20f, 0.72f), 0.0f, 0.0f, 1.5f);
+
+    scene.capsules.emplace_back();
+    scene.capsules.back().position = glm::vec3(-5.2f, 1.4f, -3.1f);
+    scene.capsules.back().radius = 0.65f;
+    scene.capsules.back().height = 2.8f;
+    scene.capsules.back().material = Material(Material::METAL, glm::vec3(0.12f, 0.68f, 0.72f), 0.18f, 0.0f, 1.5f);
+
     Triangle triangle;
     triangle.v0 = glm::vec3(-4.0f, 0.03f, -3.4f);
     triangle.v1 = glm::vec3(-2.2f, 0.03f, -3.4f);

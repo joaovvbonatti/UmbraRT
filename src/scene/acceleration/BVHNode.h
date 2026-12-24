@@ -9,6 +9,8 @@ enum class PrimitiveType : uint32_t {
     Sphere,
     Box,
     Cylinder,
+    Cone,
+    Capsule,
     Triangle
 };
 
