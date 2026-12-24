@@ -3,7 +3,6 @@
 #include <GLFW/glfw3.h>
 #include <glm/gtc/matrix_transform.hpp>
 
-#include "scene/acceleration/BVH.h"
 #include "scene/model/ModelLoader.h"
 
 Application::Application()
@@ -30,11 +29,6 @@ Application::Application()
 }
 
 int Application::run() {
-    BVH BVH;
-    BVH.build(scene);
-
-
-
     while (!window.shouldClose()) {
         const float currentFrame = static_cast<float>(glfwGetTime());
         const float deltaTime = currentFrame - lastFrame;
