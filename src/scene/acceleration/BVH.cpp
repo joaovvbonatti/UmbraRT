@@ -37,25 +37,28 @@ void BVH::build(const Scene& scene) {
     std::cout << "BVH built for " << primitivesRefs.size() << " primitives.\n";
 }
 
-std::vector<LinearBVHNode> BVH::linearize() const {
+std::vector<LinearBVHNode> BVH::linearize(std::vector<LinearBVHPrimitive>& primitives) const {
     std::vector<LinearBVHNode> nodes;
+    primitives.clear();
     if (root)
-        linearizeNode(root.get(), nodes);
+        linearizeNode(root.get(), nodes, primitives);
     return nodes;
 }
 
-int BVH::linearizeNode(const BVHNode* node, std::vector<LinearBVHNode>& nodes) const {
+int BVH::linearizeNode(const BVHNode* node, std::vector<LinearBVHNode>& nodes,
+                       std::vector<LinearBVHPrimitive>& primitives) const {
     const int nodeIndex = static_cast<int>(nodes.size());
     nodes.push_back({glm::vec4(node->bounds.min, 0.0f), glm::vec4(node->bounds.max, 0.0f), glm::ivec4(0)});
 
     if (node->isLeaf()) {
-        const PrimitiveRef& primitive = node->primitives.front();
-        nodes[nodeIndex].data = glm::ivec4(static_cast<int>(nodes.size()),
-                                           static_cast<int>(primitive.index),
-                                           static_cast<int>(primitive.type), -1);
+        const int primitiveOffset = static_cast<int>(primitives.size());
+        for (const PrimitiveRef& primitive : node->primitives)
+            primitives.push_back({static_cast<int>(primitive.type), static_cast<int>(primitive.index)});
+        nodes[nodeIndex].data = glm::ivec4(static_cast<int>(nodes.size()), primitiveOffset,
+                                           -2, static_cast<int>(node->primitives.size()));
     } else {
-        const int leftIndex = linearizeNode(node->left.get(), nodes);
-        const int rightIndex = linearizeNode(node->right.get(), nodes);
+        const int leftIndex = linearizeNode(node->left.get(), nodes, primitives);
+        const int rightIndex = linearizeNode(node->right.get(), nodes, primitives);
         const int escapeIndex = static_cast<int>(nodes.size());
         nodes[nodeIndex].data = glm::ivec4(leftIndex, rightIndex, -1, escapeIndex);
     }
@@ -68,8 +71,9 @@ std::unique_ptr<BVHNode> BVH::buildRecursive(uint32_t start, uint32_t end) {
     for (uint32_t i = start; i < end; ++i)
         node->bounds.expand(primitiveBounds[i]);
 
-    if (end - start == 1) {
-        node->primitives.push_back(primitivesRefs[start]);
+    constexpr uint32_t maxLeafSize = 4;
+    if (end - start <= maxLeafSize) {
+        node->primitives.insert(node->primitives.end(), primitivesRefs.begin() + start, primitivesRefs.begin() + end);
         return node;
     }
 

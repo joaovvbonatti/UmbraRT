@@ -15,10 +15,15 @@ struct LinearBVHNode {
     glm::ivec4 data;
 };
 
+struct LinearBVHPrimitive {
+    int type;
+    int index;
+};
+
 class BVH {
     public:
     void build(const Scene& scene);
-    std::vector<LinearBVHNode> linearize() const;
+    std::vector<LinearBVHNode> linearize(std::vector<LinearBVHPrimitive>& primitives) const;
 
     const BVHNode* getRoot() const {
         return root.get();
@@ -34,5 +39,6 @@ private:
     int maxDepth = 0;
 
     std::unique_ptr<BVHNode> buildRecursive(uint32_t start, uint32_t end);
-    int linearizeNode(const BVHNode* node, std::vector<LinearBVHNode>& nodes) const;
+    int linearizeNode(const BVHNode* node, std::vector<LinearBVHNode>& nodes,
+                      std::vector<LinearBVHPrimitive>& primitives) const;
 };

@@ -41,6 +41,7 @@ struct BVHNode {
     vec4 boundsMax;
     ivec4 data; // internal: left, right, -1, escape; leaf: escape, index, type, -1
 };
+struct BVHPrimitiveRef { ivec4 data; };
 
 layout(std430, binding = 0) readonly buffer SphereBuffer { Sphere spheres[]; };
 layout(std430, binding = 1) readonly buffer BoxBuffer { Box boxes[]; };
@@ -49,6 +50,7 @@ layout(std430, binding = 3) readonly buffer TriangleBuffer { Triangle triangles[
 layout(std430, binding = 4) readonly buffer BVHBuffer { BVHNode bvhNodes[]; };
 struct EmitterRef { ivec4 data; };
 layout(std430, binding = 5) readonly buffer EmitterBuffer { EmitterRef emitters[]; };
+layout(std430, binding = 6) readonly buffer BVHPrimitiveBuffer { BVHPrimitiveRef bvhPrimitives[]; };
 
 uniform ivec2 uResolution;
 uniform int uSphereCount;
@@ -461,17 +463,20 @@ void traceBVH(Ray ray, inout HitInfo closestHit) {
             continue;
         }
 
-        if (node.data.z >= 0) {
-            int primitiveIndex = node.data.y;
-            bool hit = false;
-            if (node.data.z == 0 && primitiveIndex >= 0 && primitiveIndex < uSphereCount)
-                hit = intersectSphere(ray, spheres[primitiveIndex], candidate);
-            else if (node.data.z == 1 && primitiveIndex >= 0 && primitiveIndex < uBoxCount)
-                hit = intersectBox(ray, boxes[primitiveIndex], candidate);
-            else if (node.data.z == 2 && primitiveIndex >= 0 && primitiveIndex < uTriangleCount)
-                hit = intersectTriangle(ray, triangles[primitiveIndex], candidate);
-            if (hit && candidate.t < closestHit.t)
-                closestHit = candidate;
+        if (node.data.z == -2) {
+            for (int i = 0; i < node.data.w; ++i) {
+                ivec4 primitive = bvhPrimitives[node.data.y + i].data;
+                int primitiveIndex = primitive.y;
+                bool hit = false;
+                if (primitive.x == 0 && primitiveIndex >= 0 && primitiveIndex < uSphereCount)
+                    hit = intersectSphere(ray, spheres[primitiveIndex], candidate);
+                else if (primitive.x == 1 && primitiveIndex >= 0 && primitiveIndex < uBoxCount)
+                    hit = intersectBox(ray, boxes[primitiveIndex], candidate);
+                else if (primitive.x == 2 && primitiveIndex >= 0 && primitiveIndex < uTriangleCount)
+                    hit = intersectTriangle(ray, triangles[primitiveIndex], candidate);
+                if (hit && candidate.t < closestHit.t)
+                    closestHit = candidate;
+            }
             nodeIndex = stackSize > 0 ? stack[--stackSize] : -1;
             continue;
         }
@@ -641,17 +646,20 @@ bool traceOccluded(Ray ray, float maxDistance) {
             nodeIndex = stackSize > 0 ? stack[--stackSize] : -1;
             continue;
         }
-        if (node.data.z >= 0) {
-            int index = node.data.y;
-            bool hit = false;
-            if (node.data.z == 0 && index >= 0 && index < uSphereCount)
-                hit = occludesSphere(ray, spheres[index], maxDistance);
-            else if (node.data.z == 1 && index >= 0 && index < uBoxCount)
-                hit = occludesBox(ray, boxes[index], maxDistance);
-            else if (node.data.z == 2 && index >= 0 && index < uTriangleCount)
-                hit = occludesTriangle(ray, triangles[index], maxDistance);
-            if (hit)
-                return true;
+        if (node.data.z == -2) {
+            for (int i = 0; i < node.data.w; ++i) {
+                ivec4 primitive = bvhPrimitives[node.data.y + i].data;
+                int index = primitive.y;
+                bool hit = false;
+                if (primitive.x == 0 && index >= 0 && index < uSphereCount)
+                    hit = occludesSphere(ray, spheres[index], maxDistance);
+                else if (primitive.x == 1 && index >= 0 && index < uBoxCount)
+                    hit = occludesBox(ray, boxes[index], maxDistance);
+                else if (primitive.x == 2 && index >= 0 && index < uTriangleCount)
+                    hit = occludesTriangle(ray, triangles[index], maxDistance);
+                if (hit)
+                    return true;
+            }
             nodeIndex = stackSize > 0 ? stack[--stackSize] : -1;
             continue;
         }

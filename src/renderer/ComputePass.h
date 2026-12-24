@@ -21,8 +21,6 @@ public:
     float getRenderScale() const { return renderScale; }
     void setMaxPathDepth(int depth);
     int getMaxPathDepth() const { return maxPathDepth; }
-    double getAverageGpuTimeMs(bool withBVH) const;
-    uint64_t getGpuSampleCount(bool withBVH) const;
     const BVHNode* getBVHRoot() const { return bvh.getRoot(); }
     int getBVHMaxDepth() const { return bvh.getMaxDepth(); }
 
@@ -41,19 +39,12 @@ private:
     GLint uniformLocations[UniformCount]{};
     GLuint accumulationTextures[2]{};
     GLuint displayTexture = 0;
-    GLuint sceneBuffers[6]{};
+    GLuint sceneBuffers[7]{};
     BVH bvh;
     int bvhNodeCount = 0;
     int emitterCount = 0;
     bool sceneUploaded = false;
     bool useBVH = true;
-    static constexpr int queryCount = 8;
-    GLuint timeQueries[queryCount]{};
-    bool queryPending[queryCount]{};
-    bool queryUsedBVH[queryCount]{};
-    int nextQuery = 0;
-    double gpuTimeTotalMs[2]{};
-    uint64_t gpuSampleCount[2]{};
     int width = 0;
     int height = 0;
     int currentAccumulationIndex = 0;
