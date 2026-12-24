@@ -1,6 +1,7 @@
 #include "renderer/ComputePass.h"
 
 #include <glm/vec4.hpp>
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iterator>
@@ -120,7 +121,8 @@ ComputePass::ComputePass() {
         "uResolution", "uSphereCount", "uBoxCount", "uPlaneCount", "uTriangleCount",
         "uBVHNodeCount", "uEmitterCount", "uUseBVH", "uFrame", "uSampleCount",
         "uMaxSampleLuminance", "uCameraPosition", "uCameraForward", "uCameraRight",
-        "uCameraUp", "uCameraScale", "uSkyColor", "uSkyHorizon", "uSkyIntensity"
+        "uCameraUp", "uCameraScale", "uSkyColor", "uSkyHorizon", "uSkyIntensity",
+        "uMaxPathDepth"
     };
     for (int i = 0; i < UniformCount; ++i)
         uniformLocations[i] = glGetUniformLocation(program, uniformNames[i]);
@@ -140,6 +142,26 @@ void ComputePass::setUseBVH(bool enabled) {
     if (useBVH == enabled)
         return;
     useBVH = enabled;
+    sampleCount = 0;
+    currentAccumulationIndex = 0;
+}
+
+void ComputePass::setRenderScale(float scale) {
+    scale = glm::clamp(scale, 0.25f, 1.0f);
+    if (renderScale == scale)
+        return;
+    renderScale = scale;
+    width = 0;
+    height = 0;
+    sampleCount = 0;
+    currentAccumulationIndex = 0;
+}
+
+void ComputePass::setMaxPathDepth(int depth) {
+    depth = std::clamp(depth, 2, 10);
+    if (maxPathDepth == depth)
+        return;
+    maxPathDepth = depth;
     sampleCount = 0;
     currentAccumulationIndex = 0;
 }
@@ -260,6 +282,8 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     if (newWidth <= 0 || newHeight <= 0)
         return accumulationTextures[currentAccumulationIndex];
 
+    newWidth = std::max(1, static_cast<int>(std::lround(newWidth * renderScale)));
+    newHeight = std::max(1, static_cast<int>(std::lround(newHeight * renderScale)));
     resize(newWidth, newHeight);
     if (!sceneUploaded || scene.isGeometryDirty()) {
         uploadScene(scene);
@@ -295,6 +319,7 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform3f(uniformLocations[USkyColor], scene.skyColor.x, scene.skyColor.y, scene.skyColor.z);
     glUniform3f(uniformLocations[USkyHorizon], scene.skyHorizon.x, scene.skyHorizon.y, scene.skyHorizon.z);
     glUniform1f(uniformLocations[USkyIntensity], scene.skyIntensity);
+    glUniform1i(uniformLocations[UMaxPathDepth], maxPathDepth);
     for (int i = 0; i < queryCount; ++i) {
         if (!queryPending[i])
             continue;

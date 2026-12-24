@@ -3,6 +3,15 @@
 #include <algorithm>
 #include <iostream>
 
+namespace {
+int measureDepth(const BVHNode* node, int depth = 0) {
+    if (node == nullptr || node->isLeaf())
+        return depth;
+    return std::max(measureDepth(node->left.get(), depth + 1),
+                    measureDepth(node->right.get(), depth + 1));
+}
+}
+
 void BVH::build(const Scene& scene) {
     root.reset();
     primitivesRefs.clear();
@@ -23,6 +32,7 @@ void BVH::build(const Scene& scene) {
 
     if (!primitivesRefs.empty())
         root = buildRecursive(0, static_cast<uint32_t>(primitivesRefs.size()));
+    maxDepth = measureDepth(root.get());
 
     std::cout << "BVH built for " << primitivesRefs.size() << " primitives.\n";
 }

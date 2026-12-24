@@ -23,6 +23,7 @@ class BVH {
     const BVHNode* getRoot() const {
         return root.get();
     }
+    int getMaxDepth() const { return maxDepth; }
 
 private:
     std::unique_ptr<BVHNode> root;
@@ -30,6 +31,7 @@ private:
     std::vector<PrimitiveRef> primitivesRefs;
 
     std::vector<AABB> primitiveBounds;
+    int maxDepth = 0;
 
     std::unique_ptr<BVHNode> buildRecursive(uint32_t start, uint32_t end);
     int linearizeNode(const BVHNode* node, std::vector<LinearBVHNode>& nodes) const;

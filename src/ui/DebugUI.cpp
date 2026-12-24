@@ -9,13 +9,6 @@
 #include <cmath>
 
 namespace {
-int getBVHMaxDepth(const BVHNode* node, int depth = 0) {
-    if (node == nullptr || node->isLeaf())
-        return depth;
-    return std::max(getBVHMaxDepth(node->left.get(), depth + 1),
-                    getBVHMaxDepth(node->right.get(), depth + 1));
-}
-
 void drawBVHNode(ImDrawList* drawList, const BVHNode* node, int depth,
                  int minimumLevel, int maximumLevel, const Camera& camera,
                  ImVec2 imageMin, ImVec2 imageSize) {
@@ -133,7 +126,7 @@ void DebugUI::drawRenderPanel(Renderer &renderer) {
     if (ImGui::Checkbox("Show BVH bounds", &showBVH))
         renderer.setShowBVH(showBVH);
     if (renderer.getBVHRoot() != nullptr) {
-        const int maxDepth = getBVHMaxDepth(renderer.getBVHRoot());
+        const int maxDepth = renderer.getBVHMaxDepth();
         int levelRange[2] = {std::min(renderer.getBVHMinimumLevel(), maxDepth),
                              std::min(renderer.getBVHMaximumLevel(), maxDepth)};
         if (levelRange[0] > levelRange[1])
@@ -145,6 +138,12 @@ void DebugUI::drawRenderPanel(Renderer &renderer) {
     } else {
         ImGui::TextUnformatted("BVH levels: waiting for scene upload");
     }
+    float renderScale = renderer.getRenderScale();
+    if (ImGui::SliderFloat("Render scale", &renderScale, 0.25f, 1.0f, "%.2f"))
+        renderer.setRenderScale(renderScale);
+    int maxPathDepth = renderer.getMaxPathDepth();
+    if (ImGui::SliderInt("Max ray depth", &maxPathDepth, 2, 10))
+        renderer.setMaxPathDepth(maxPathDepth);
     bool useBVH = renderer.isComputeBVHEnabled();
     if (ImGui::Checkbox("Use BVH", &useBVH))
         renderer.setComputeBVHEnabled(useBVH);

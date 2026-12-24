@@ -69,11 +69,11 @@ uniform float uCameraScale;
 uniform vec3 uSkyColor;
 uniform vec3 uSkyHorizon;
 uniform float uSkyIntensity;
+uniform int uMaxPathDepth;
 
 const float EPSILON = 0.001;
 const vec3 TRIANGLE_ALBEDO = vec3(0.8);
 const int MAX_DIFFUSE_BOUNCES = 10;
-const int MAX_PATH_DEPTH = 10;
 const int LIGHT_SAMPLES_PER_DIFFUSE_HIT = 2;
 const int RUSSIAN_ROULETTE_START_DEPTH = 3;
 const int MATERIAL_DIFFUSE = 0;
@@ -741,7 +741,7 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler) {
     bool previousWasDiffuse = false;
     vec3 previousPosition = vec3(0.0);
     float previousBsdfPdf = 0.0;
-    for (int depth = 0; depth < MAX_PATH_DEPTH; ++depth) {
+    for (int depth = 0; depth < uMaxPathDepth; ++depth) {
         HitInfo hit;
         if (!traceClosestHit(ray, hit)) {
             radiance += throughput * skyRadiance(ray.direction);
@@ -771,7 +771,7 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler) {
             break;
 
         float survivalProbability = 1.0;
-        if (depth >= RUSSIAN_ROULETTE_START_DEPTH && depth + 1 < MAX_PATH_DEPTH) {
+        if (depth >= RUSSIAN_ROULETTE_START_DEPTH && depth + 1 < uMaxPathDepth) {
             vec3 continuationThroughput = throughput * hit.albedo;
             float maxThroughput = max(continuationThroughput.r,
                 max(continuationThroughput.g, continuationThroughput.b));

@@ -17,16 +17,21 @@ public:
     float getMaxSampleLuminance() const { return maxSampleLuminance; }
     void setUseBVH(bool enabled);
     bool getUseBVH() const { return useBVH; }
+    void setRenderScale(float scale);
+    float getRenderScale() const { return renderScale; }
+    void setMaxPathDepth(int depth);
+    int getMaxPathDepth() const { return maxPathDepth; }
     double getAverageGpuTimeMs(bool withBVH) const;
     uint64_t getGpuSampleCount(bool withBVH) const;
     const BVHNode* getBVHRoot() const { return bvh.getRoot(); }
+    int getBVHMaxDepth() const { return bvh.getMaxDepth(); }
 
 private:
     enum UniformIndex {
         UResolution, USphereCount, UBoxCount, UPlaneCount, UTriangleCount,
         UBVHNodeCount, UEmitterCount, UUseBVH, UFrame, USampleCount,
         UMaxSampleLuminance, UCameraPosition, UCameraForward, UCameraRight,
-        UCameraUp, UCameraScale, USkyColor, USkyHorizon, USkyIntensity,
+        UCameraUp, UCameraScale, USkyColor, USkyHorizon, USkyIntensity, UMaxPathDepth,
         UniformCount
     };
     void resize(int width, int height);
@@ -54,4 +59,6 @@ private:
     int currentAccumulationIndex = 0;
     int sampleCount = 0;
     float maxSampleLuminance = 10.0f;
+    float renderScale = 0.5f;
+    int maxPathDepth = 6;
 };
