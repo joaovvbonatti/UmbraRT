@@ -3,6 +3,7 @@
 #include "scene/Camera.h"
 
 #include "scene/primitives/Box.h"
+#include "scene/primitives/Cylinder.h"
 #include "scene/primitives/Plane.h"
 #include "scene/primitives/Sphere.h"
 #include "scene/model/Model.h"
@@ -14,6 +15,7 @@ public:
     Camera camera;
     std::vector<Sphere> spheres;
     std::vector<Box> boxes;
+    std::vector<Cylinder> cylinders;
     std::vector<Plane> planes;
     std::vector<Model> models;
     std::vector<Triangle> triangles;
@@ -39,3 +41,5 @@ Scene randomScene(int seed);
 Scene floatingGridScene(int seed);
 Scene cornell();
 Scene dragonScene();
+Scene sponzaScene();
+Scene primitiveShowcase();

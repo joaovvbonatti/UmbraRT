@@ -54,6 +54,7 @@ bool drawBoxEditor(Box& box) {
     return changed;
 }
 
+bool drawMaterialEditor(Material& material);
 bool drawPlaneEditor(Plane& plane) {
     bool changed = false;
     changed |= ImGui::DragFloat3("Point", glm::value_ptr(plane.point), 0.1f);
@@ -73,7 +74,22 @@ bool drawPlaneEditor(Plane& plane) {
         changed |= ImGui::DragFloat("Roughness", &plane.material.roughness, 0.01f, 0.0f, 1.0f);
         changed |= ImGui::DragFloat("Index of refraction", &plane.material.ior, 0.01f, 1.0f, FLT_MAX);
     }
+    changed |= ImGui::Checkbox("Checker pattern", &plane.checkerEnabled);
+    if (plane.checkerEnabled) {
+        changed |= ImGui::DragFloat("Checker scale", &plane.checkerScale, 0.05f, 0.01f, FLT_MAX);
+        ImGui::TextUnformatted("Alternate material");
+        changed |= drawMaterialEditor(plane.checkerMaterial);
+    }
 
+    return changed;
+}
+
+bool drawCylinderEditor(Cylinder& cylinder) {
+    bool changed = false;
+    changed |= ImGui::DragFloat3("Position", glm::value_ptr(cylinder.position), 0.1f);
+    changed |= ImGui::DragFloat("Radius", &cylinder.radius, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Height", &cylinder.height, 0.01f, 0.001f, FLT_MAX);
+    changed |= drawMaterialEditor(cylinder.material);
     return changed;
 }
 
@@ -114,6 +130,14 @@ bool SceneEditorPanel::draw(Scene& scene) {
         if (ImGui::MenuItem("Box")) {
             scene.boxes.emplace_back(glm::vec3(0, 1, 0), glm::vec3(1),
                 Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 0.0, 0.0));
+            changed = true;
+        }
+
+        if (ImGui::MenuItem("Cylinder")) {
+            Cylinder cylinder;
+            cylinder.position = glm::vec3(0, 1, 0);
+            cylinder.material = Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 0.0, 0.0);
+            scene.cylinders.push_back(cylinder);
             changed = true;
         }
 
@@ -197,6 +221,27 @@ bool SceneEditorPanel::draw(Scene& scene) {
             }
             ImGui::PopID();
             ImGui::PopID();
+        }
+    }
+
+    if (ImGui::CollapsingHeader("Cylinders")) {
+        for (size_t i = 0; i < scene.cylinders.size();) {
+            ImGui::PushID("Cylinder");
+            ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Cylinder " + std::to_string(i)).c_str()))
+                ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawCylinderEditor(scene.cylinders[i]);
+                remove = ImGui::Button("Remove");
+                ImGui::EndPopup();
+            }
+            ImGui::PopID();
+            ImGui::PopID();
+            if (remove) {
+                scene.cylinders.erase(scene.cylinders.begin() + i);
+                changed = true;
+            } else ++i;
         }
     }
 

@@ -52,11 +52,20 @@ struct GpuBox {
     glm::vec4 materialProperties;
 };
 
+struct GpuCylinder {
+    glm::vec4 positionRadius;
+    glm::vec4 dimensions; // height in x
+    glm::vec4 albedoEmission;
+    glm::vec4 materialProperties;
+};
+
 struct GpuPlane {
     glm::vec4 point;
     glm::vec4 normal;
     glm::vec4 albedoEmission;
     glm::vec4 materialProperties;
+    glm::vec4 checkerAlbedoEmission;
+    glm::vec4 checkerMaterialProperties;
 };
 
 struct GpuTriangle {
@@ -91,7 +100,7 @@ void uploadBuffer(GLuint buffer, GLuint binding, const std::vector<T>& values) {
 }
 
 ComputePass::ComputePass() {
-    glGenBuffers(7, sceneBuffers);
+    glGenBuffers(8, sceneBuffers);
     const std::string source = readFile("shaders/compute.comp");
     const GLuint shader = glCreateShader(GL_COMPUTE_SHADER);
     const char* sourceText = source.c_str();
@@ -121,7 +130,7 @@ ComputePass::ComputePass() {
     }
 
     static constexpr const char* uniformNames[UniformCount] = {
-        "uResolution", "uSphereCount", "uBoxCount", "uPlaneCount", "uTriangleCount",
+        "uResolution", "uSphereCount", "uBoxCount", "uCylinderCount", "uPlaneCount", "uTriangleCount",
         "uBVHNodeCount", "uEmitterCount", "uUseBVH", "uFrame", "uSampleCount",
         "uMaxSampleLuminance", "uCameraPosition", "uCameraForward", "uCameraRight",
         "uCameraUp", "uCameraScale", "uSkyColor", "uSkyHorizon", "uSkyIntensity",
@@ -137,7 +146,7 @@ ComputePass::~ComputePass() {
     glDeleteTextures(2, accumulationTextures);
     if (displayTexture != 0)
         glDeleteTextures(1, &displayTexture);
-    glDeleteBuffers(7, sceneBuffers);
+    glDeleteBuffers(8, sceneBuffers);
 }
 
 void ComputePass::setUseBVH(bool enabled) {
@@ -188,12 +197,23 @@ void ComputePass::uploadScene(const Scene& scene) {
             glm::vec4(box.material.type, box.material.roughness, box.material.ior, 0.0f)});
     }
 
+    std::vector<GpuCylinder> cylinders;
+    cylinders.reserve(scene.cylinders.size());
+    for (const Cylinder& cylinder : scene.cylinders) {
+        cylinders.push_back({glm::vec4(cylinder.position, cylinder.radius), glm::vec4(cylinder.height, 0, 0, 0),
+            glm::vec4(cylinder.material.albedo, cylinder.material.emission),
+            glm::vec4(cylinder.material.type, cylinder.material.roughness, cylinder.material.ior, 0.0f)});
+    }
+
     std::vector<GpuPlane> planes;
     planes.reserve(scene.planes.size());
     for (const Plane& plane : scene.planes) {
         planes.push_back({glm::vec4(plane.point, 0.0f), glm::vec4(plane.normal, 0.0f),
             glm::vec4(plane.material.albedo, plane.material.emission),
-            glm::vec4(plane.material.type, plane.material.roughness, plane.material.ior, 0.0f)});
+            glm::vec4(plane.material.type, plane.material.roughness, plane.material.ior, 0.0f),
+            glm::vec4(plane.checkerMaterial.albedo, plane.checkerMaterial.emission),
+            glm::vec4(plane.checkerMaterial.type, plane.checkerMaterial.roughness, plane.checkerMaterial.ior,
+                      plane.checkerEnabled ? plane.checkerScale : 0.0f)});
     }
 
     std::vector<GpuTriangle> triangles;
@@ -221,6 +241,7 @@ void ComputePass::uploadScene(const Scene& scene) {
     uploadBuffer(sceneBuffers[1], 1, boxes);
     uploadBuffer(sceneBuffers[2], 2, planes);
     uploadBuffer(sceneBuffers[3], 3, triangles);
+    uploadBuffer(sceneBuffers[7], 7, cylinders);
     std::vector<LinearBVHPrimitive> bvhPrimitives;
     const std::vector<LinearBVHNode> linearBVH = bvh.linearize(bvhPrimitives);
     std::vector<GpuBVHPrimitive> gpuBVHPrimitives;
@@ -303,6 +324,7 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform2i(uniformLocations[UResolution], width, height);
     glUniform1i(uniformLocations[USphereCount], static_cast<GLint>(scene.spheres.size()));
     glUniform1i(uniformLocations[UBoxCount], static_cast<GLint>(scene.boxes.size()));
+    glUniform1i(uniformLocations[UCylinderCount], static_cast<GLint>(scene.cylinders.size()));
     glUniform1i(uniformLocations[UPlaneCount], static_cast<GLint>(scene.planes.size()));
     glUniform1i(uniformLocations[UTriangleCount], static_cast<GLint>(scene.triangles.size()));
     glUniform1i(uniformLocations[UBVHNodeCount], bvhNodeCount);

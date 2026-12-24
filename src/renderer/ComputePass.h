@@ -26,7 +26,7 @@ public:
 
 private:
     enum UniformIndex {
-        UResolution, USphereCount, UBoxCount, UPlaneCount, UTriangleCount,
+        UResolution, USphereCount, UBoxCount, UCylinderCount, UPlaneCount, UTriangleCount,
         UBVHNodeCount, UEmitterCount, UUseBVH, UFrame, USampleCount,
         UMaxSampleLuminance, UCameraPosition, UCameraForward, UCameraRight,
         UCameraUp, UCameraScale, USkyColor, USkyHorizon, USkyIntensity, UMaxPathDepth,
@@ -39,7 +39,7 @@ private:
     GLint uniformLocations[UniformCount]{};
     GLuint accumulationTextures[2]{};
     GLuint displayTexture = 0;
-    GLuint sceneBuffers[7]{};
+    GLuint sceneBuffers[8]{};
     BVH bvh;
     int bvhNodeCount = 0;
     int emitterCount = 0;

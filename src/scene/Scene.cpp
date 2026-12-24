@@ -1,4 +1,6 @@
 #include "scene/Scene.h"
+#include "scene/model/ModelLoader.h"
+#include <glm/gtc/matrix_transform.hpp>
 #include <random>
 
 
@@ -177,6 +179,84 @@ Scene dragonScene() {
     Scene scene;
     scene.planes.emplace_back(glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f),
         Material(Material::DIFFUSE, glm::vec3(0.65f), 0.0f, 0.0f, 0.0f));
+    return scene;
+}
+
+Scene sponzaScene() {
+    Scene scene;
+
+    Model sponza = ModelLoader::load("assets/sponza.obj");
+    sponza.material = Material(Material::DIFFUSE, glm::vec3(0.78f, 0.72f, 0.62f), 0.0f, 0.0f, 1.5f);
+    sponza.overrideMeshMaterials = true;
+
+    // The source mesh is roughly 3,700 units long. Center it and scale it to
+    // a human-sized atrium so camera movement and light values stay practical.
+    constexpr float scale = 0.005f;
+    const glm::vec3 sourceCenter(-60.5189f, 651.4953f, -38.6903f);
+    sponza.transform = glm::scale(glm::mat4(1.0f), glm::vec3(scale))
+        * glm::translate(glm::mat4(1.0f), -sourceCenter);
+    scene.models.push_back(std::move(sponza));
+
+    // Broad overhead emitters keep the long interior readable in the path tracer.
+    const Material warmLight(Material::DIFFUSE, glm::vec3(1.0f, 0.82f, 0.62f), 0.0f, 18.0f, 1.5f);
+    scene.boxes.push_back(Box{glm::vec3(-3.5f, 7.0f, 0.0f), glm::vec3(3.0f, 0.08f, 2.0f), warmLight});
+    scene.boxes.push_back(Box{glm::vec3(3.5f, 7.0f, 0.0f), glm::vec3(3.0f, 0.08f, 2.0f), warmLight});
+
+    scene.skyColor = glm::vec3(0.22f, 0.34f, 0.52f);
+    scene.skyHorizon = glm::vec3(0.72f, 0.78f, 0.84f);
+    scene.skyIntensity = 0.35f;
+
+    scene.camera.position = glm::vec3(-7.0f, 2.2f, 0.0f);
+    scene.camera.yaw = 0.0f;
+    scene.camera.pitch = -2.0f;
+    scene.camera.updateVectors();
+    scene.camera.speed = 5.0f;
+
+    scene.buildTriangles();
+    return scene;
+}
+
+Scene primitiveShowcase() {
+    Scene scene;
+    const Material ivory(Material::DIFFUSE, glm::vec3(0.82f, 0.78f, 0.68f), 0.0f, 0.0f, 1.5f);
+    const Material red(Material::DIFFUSE, glm::vec3(0.78f, 0.12f, 0.08f), 0.0f, 0.0f, 1.5f);
+    const Material blueMetal(Material::METAL, glm::vec3(0.12f, 0.36f, 0.82f), 0.12f, 0.0f, 1.5f);
+    const Material gold(Material::METAL, glm::vec3(0.92f, 0.55f, 0.12f), 0.22f, 0.0f, 1.5f);
+
+    Plane floor;
+    floor.point = glm::vec3(0.0f, 0.0f, 0.0f);
+    floor.normal = glm::vec3(0.0f, 1.0f, 0.0f);
+    floor.material = Material(Material::DIFFUSE, glm::vec3(0.88f), 0.0f, 0.0f, 1.5f);
+    floor.checkerEnabled = true;
+    floor.checkerScale = 1.25f;
+    floor.checkerMaterial = Material(Material::DIFFUSE, glm::vec3(0.16f, 0.19f, 0.24f), 0.0f, 0.0f, 1.5f);
+    scene.planes.push_back(floor);
+
+    scene.spheres.emplace_back(glm::vec3(-3.0f, 1.1f, 0.0f), 1.1f, red);
+    scene.spheres.emplace_back(glm::vec3(0.0f, 1.05f, -0.25f), 1.05f, blueMetal);
+    scene.boxes.emplace_back(glm::vec3(3.0f, 0.95f, 0.0f), glm::vec3(1.8f, 1.9f, 1.8f), ivory);
+    scene.cylinders.emplace_back();
+    scene.cylinders.back().position = glm::vec3(0.0f, 1.2f, -3.3f);
+    scene.cylinders.back().radius = 0.75f;
+    scene.cylinders.back().height = 2.4f;
+    scene.cylinders.back().material = gold;
+
+    Triangle triangle;
+    triangle.v0 = glm::vec3(-4.0f, 0.03f, -3.4f);
+    triangle.v1 = glm::vec3(-2.2f, 0.03f, -3.4f);
+    triangle.v2 = glm::vec3(-3.1f, 1.8f, -3.4f);
+    const glm::vec3 faceNormal = glm::normalize(glm::cross(triangle.v1 - triangle.v0, triangle.v2 - triangle.v0));
+    triangle.n0 = triangle.n1 = triangle.n2 = faceNormal;
+    triangle.material = Material(Material::DIFFUSE, glm::vec3(0.18f, 0.72f, 0.32f), 0.0f, 0.0f, 1.5f);
+    scene.triangles.push_back(triangle);
+
+    scene.boxes.emplace_back(glm::vec3(0.0f, 5.5f, -1.0f), glm::vec3(2.0f, 0.08f, 1.0f),
+        Material(Material::DIFFUSE, glm::vec3(1.0f, 0.88f, 0.68f), 0.0f, 20.0f, 1.5f));
+    scene.camera.position = glm::vec3(0.0f, 3.2f, 11.5f);
+    scene.camera.yaw = -90.0f;
+    scene.camera.pitch = -11.0f;
+    scene.camera.speed = 5.0f;
+    scene.camera.updateVectors();
     return scene;
 }
 

@@ -8,4 +8,7 @@ public:
     glm::vec3 normal;
 
     Material material;
+    bool checkerEnabled = false;
+    float checkerScale = 1.0f;
+    Material checkerMaterial;
 };

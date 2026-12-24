@@ -18,11 +18,20 @@ struct Box {
     vec4 materialProperties;
 };
 
+struct Cylinder {
+    vec4 positionRadius;
+    vec4 dimensions;
+    vec4 albedoEmission;
+    vec4 materialProperties;
+};
+
 struct Plane {
     vec4 point;
     vec4 normal;
     vec4 albedoEmission;
     vec4 materialProperties;
+    vec4 checkerAlbedoEmission;
+    vec4 checkerMaterialProperties;
 };
 
 struct Triangle {
@@ -51,10 +60,12 @@ layout(std430, binding = 4) readonly buffer BVHBuffer { BVHNode bvhNodes[]; };
 struct EmitterRef { ivec4 data; };
 layout(std430, binding = 5) readonly buffer EmitterBuffer { EmitterRef emitters[]; };
 layout(std430, binding = 6) readonly buffer BVHPrimitiveBuffer { BVHPrimitiveRef bvhPrimitives[]; };
+layout(std430, binding = 7) readonly buffer CylinderBuffer { Cylinder cylinders[]; };
 
 uniform ivec2 uResolution;
 uniform int uSphereCount;
 uniform int uBoxCount;
+uniform int uCylinderCount;
 uniform int uPlaneCount;
 uniform int uTriangleCount;
 uniform int uBVHNodeCount;
@@ -245,11 +256,72 @@ bool intersectPlane(Ray ray, Plane plane, out HitInfo result) {
     result.t = t;
     result.position = origin + direction * t;
     result.normal = normalize(plane.normal.xyz);
-    result.albedo = plane.albedoEmission.xyz;
-    result.emission = plane.albedoEmission.w;
-    result.materialType = int(plane.materialProperties.x);
-    result.roughness = plane.materialProperties.y;
-    result.ior = plane.materialProperties.z;
+    bool useChecker = false;
+    float checkerScale = plane.checkerMaterialProperties.w;
+    if (checkerScale > 0.0) {
+        vec3 n = normalize(plane.normal.xyz);
+        vec3 tangent = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0)));
+        vec3 bitangent = cross(n, tangent);
+        vec3 relative = result.position - plane.point.xyz;
+        ivec2 cell = ivec2(floor(dot(relative, tangent) / checkerScale),
+                           floor(dot(relative, bitangent) / checkerScale));
+        useChecker = ((cell.x + cell.y) & 1) != 0;
+    }
+    result.albedo = useChecker ? plane.checkerAlbedoEmission.xyz : plane.albedoEmission.xyz;
+    result.emission = useChecker ? plane.checkerAlbedoEmission.w : plane.albedoEmission.w;
+    vec4 properties = useChecker ? plane.checkerMaterialProperties : plane.materialProperties;
+    result.materialType = int(properties.x);
+    result.roughness = properties.y;
+    result.ior = properties.z;
+    result.emitterArea = 0.0;
+    result.hit = true;
+    return true;
+}
+
+bool intersectCylinder(Ray ray, Cylinder cylinder, out HitInfo result) {
+    float radius = max(cylinder.positionRadius.w, 0.0);
+    float halfHeight = max(cylinder.dimensions.x, 0.0) * 0.5;
+    vec3 localOrigin = ray.origin - cylinder.positionRadius.xyz;
+    float a = ray.direction.x * ray.direction.x + ray.direction.z * ray.direction.z;
+    float bestT = 1e30;
+    vec3 bestNormal = vec3(0.0);
+    if (a > 1e-8) {
+        float b = localOrigin.x * ray.direction.x + localOrigin.z * ray.direction.z;
+        float c = localOrigin.x * localOrigin.x + localOrigin.z * localOrigin.z - radius * radius;
+        float discriminant = b * b - a * c;
+        if (discriminant >= 0.0) {
+            float root = sqrt(discriminant);
+            for (int side = 0; side < 2; ++side) {
+                float t = (-b + (side == 0 ? -root : root)) / a;
+                float y = localOrigin.y + t * ray.direction.y;
+                if (t > EPSILON && t < bestT && abs(y) <= halfHeight) {
+                    bestT = t;
+                    vec3 p = localOrigin + t * ray.direction;
+                    bestNormal = normalize(vec3(p.x, 0.0, p.z));
+                }
+            }
+        }
+    }
+    if (abs(ray.direction.y) > 1e-8) {
+        for (int cap = 0; cap < 2; ++cap) {
+            float y = cap == 0 ? -halfHeight : halfHeight;
+            float t = (y - localOrigin.y) / ray.direction.y;
+            vec3 p = localOrigin + t * ray.direction;
+            if (t > EPSILON && t < bestT && dot(p.xz, p.xz) <= radius * radius) {
+                bestT = t;
+                bestNormal = vec3(0.0, cap == 0 ? -1.0 : 1.0, 0.0);
+            }
+        }
+    }
+    if (bestT == 1e30) return false;
+    result.t = bestT;
+    result.position = ray.origin + ray.direction * bestT;
+    result.normal = bestNormal;
+    result.albedo = cylinder.albedoEmission.xyz;
+    result.emission = cylinder.albedoEmission.w;
+    result.materialType = int(cylinder.materialProperties.x);
+    result.roughness = cylinder.materialProperties.y;
+    result.ior = cylinder.materialProperties.z;
     result.emitterArea = 0.0;
     result.hit = true;
     return true;
@@ -436,6 +508,10 @@ void traceLinearPrimitives(Ray ray, inout HitInfo closestHit) {
         if (intersectBox(ray, boxes[i], candidate) && candidate.t < closestHit.t)
             closestHit = candidate;
     }
+    for (int i = 0; i < uCylinderCount; ++i) {
+        if (intersectCylinder(ray, cylinders[i], candidate) && candidate.t < closestHit.t)
+            closestHit = candidate;
+    }
     for (int i = 0; i < uTriangleCount; ++i) {
         if (intersectTriangle(ray, triangles[i], candidate) && candidate.t < closestHit.t)
             closestHit = candidate;
@@ -472,7 +548,9 @@ void traceBVH(Ray ray, inout HitInfo closestHit) {
                     hit = intersectSphere(ray, spheres[primitiveIndex], candidate);
                 else if (primitive.x == 1 && primitiveIndex >= 0 && primitiveIndex < uBoxCount)
                     hit = intersectBox(ray, boxes[primitiveIndex], candidate);
-                else if (primitive.x == 2 && primitiveIndex >= 0 && primitiveIndex < uTriangleCount)
+                else if (primitive.x == 2 && primitiveIndex >= 0 && primitiveIndex < uCylinderCount)
+                    hit = intersectCylinder(ray, cylinders[primitiveIndex], candidate);
+                else if (primitive.x == 3 && primitiveIndex >= 0 && primitiveIndex < uTriangleCount)
                     hit = intersectTriangle(ray, triangles[primitiveIndex], candidate);
                 if (hit && candidate.t < closestHit.t)
                     closestHit = candidate;
@@ -626,6 +704,10 @@ bool traceOccluded(Ray ray, float maxDistance) {
         for (int i = 0; i < uBoxCount; ++i)
             if (occludesBox(ray, boxes[i], maxDistance))
                 return true;
+        HitInfo cylinderHit;
+        for (int i = 0; i < uCylinderCount; ++i)
+            if (intersectCylinder(ray, cylinders[i], cylinderHit) && cylinderHit.t < maxDistance)
+                return true;
         for (int i = 0; i < uTriangleCount; ++i)
             if (occludesTriangle(ray, triangles[i], maxDistance))
                 return true;
@@ -655,7 +737,10 @@ bool traceOccluded(Ray ray, float maxDistance) {
                     hit = occludesSphere(ray, spheres[index], maxDistance);
                 else if (primitive.x == 1 && index >= 0 && index < uBoxCount)
                     hit = occludesBox(ray, boxes[index], maxDistance);
-                else if (primitive.x == 2 && index >= 0 && index < uTriangleCount)
+                else if (primitive.x == 2 && index >= 0 && index < uCylinderCount) {
+                    HitInfo cylinderHit;
+                    hit = intersectCylinder(ray, cylinders[index], cylinderHit) && cylinderHit.t < maxDistance;
+                } else if (primitive.x == 3 && index >= 0 && index < uTriangleCount)
                     hit = occludesTriangle(ray, triangles[index], maxDistance);
                 if (hit)
                     return true;
