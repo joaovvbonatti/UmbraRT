@@ -9,6 +9,8 @@ public:
     std::string sourcePath;
     std::string name;
     glm::vec3 rotationDegrees{0.0f};
+    Material material;
+    bool overrideMeshMaterials = false;
 
     glm::mat4 transform {1.0f};
 };

@@ -209,7 +209,7 @@ void Scene::buildTriangles() {
                 const glm::vec3 faceNormal = glm::cross(triangle.v1 - triangle.v0, triangle.v2 - triangle.v0);
                 if (glm::dot(faceNormal, faceNormal) < 1e-12f)
                     continue;
-                triangle.material = mesh.material;
+                triangle.material = model.overrideMeshMaterials ? model.material : mesh.material;
 
                 triangle.n0 = glm::dot(n0, n0) > 1e-12f ? glm::normalize(normalMatrix * n0) : glm::normalize(faceNormal);
                 triangle.n1 = glm::dot(n1, n1) > 1e-12f ? glm::normalize(normalMatrix * n1) : glm::normalize(faceNormal);

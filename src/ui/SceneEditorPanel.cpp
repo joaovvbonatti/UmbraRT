@@ -76,6 +76,22 @@ bool drawPlaneEditor(Plane& plane) {
 
     return changed;
 }
+
+bool drawMaterialEditor(Material& material) {
+    bool changed = ImGui::ColorEdit3("Albedo", glm::value_ptr(material.albedo));
+    changed |= ImGui::DragFloat("Emission", &material.emission, 0.1f, 0.0f, FLT_MAX);
+
+    int type = material.type;
+    if (ImGui::Combo("Material", &type, Material::names, IM_ARRAYSIZE(Material::names))) {
+        material.type = static_cast<Material::MaterialType>(type);
+        changed = true;
+    }
+    if (material.type == Material::METAL || material.type == Material::DIELECTRIC)
+        changed |= ImGui::DragFloat("Roughness", &material.roughness, 0.01f, 0.0f, 1.0f);
+    if (material.type == Material::DIELECTRIC)
+        changed |= ImGui::DragFloat("Index of refraction", &material.ior, 0.01f, 1.0f, FLT_MAX);
+    return changed;
+}
 }
 
 bool SceneEditorPanel::draw(Scene& scene) {
@@ -206,6 +222,13 @@ bool SceneEditorPanel::draw(Scene& scene) {
             if (ImGui::BeginPopup("EditObject")) {
                 Model& model = scene.models[i];
                 ImGui::TextWrapped("%s", model.sourcePath.c_str());
+                bool materialChanged = ImGui::Checkbox("Override mesh materials", &model.overrideMeshMaterials);
+                if (model.overrideMeshMaterials)
+                    materialChanged |= drawMaterialEditor(model.material);
+                if (materialChanged) {
+                    scene.buildTriangles();
+                    changed = true;
+                }
                 bool transformChanged = false;
                 glm::vec3 position(model.transform[3]);
                 transformChanged |= ImGui::DragFloat3("Position", glm::value_ptr(position), 0.1f);

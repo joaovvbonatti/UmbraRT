@@ -59,7 +59,7 @@ cmake --build build
 
 ### Loading 3D models
 
-Open **Scene Editor → Models**, enter an OBJ path, and click **Load OBJ**. OBJ files are triangulated on import; referenced MTL files are resolved relative to the OBJ and their diffuse colors and basic material hints are applied. Model position and scale can be edited in the same panel.
+Open **Scene Editor → Models**, enter an OBJ path, and click **Load OBJ**. OBJ files are triangulated on import; referenced MTL files are resolved relative to the OBJ and their diffuse colors and basic material hints are applied. Model position, rotation, and scale can be edited there. Enable **Override mesh materials** to assign one of the renderer's materials to every mesh in the model; the startup dragon uses a clear dielectric material as an example.
 
 
 ## Controls
