@@ -1,6 +1,8 @@
 #include "BVH.h"
 
 #include <algorithm>
+#include <array>
+#include <limits>
 #include <iostream>
 
 namespace {
@@ -77,25 +79,102 @@ std::unique_ptr<BVHNode> BVH::buildRecursive(uint32_t start, uint32_t end) {
         return node;
     }
 
-    const int axis = node->bounds.longestAxis();
-    const float middle = (node->bounds.min[axis] + node->bounds.max[axis]) * 0.5f;
-    uint32_t split = start;
-    uint32_t right = end;
+    constexpr int binCount = 12;
+    struct Bin {
+        AABB bounds;
+        uint32_t count = 0;
+    };
 
-    while (split < right) {
-        if (primitiveBounds[split].center()[axis] < middle) {
-            ++split;
-        } else {
-            --right;
-            std::swap(primitiveBounds[split], primitiveBounds[right]);
-            std::swap(primitivesRefs[split], primitivesRefs[right]);
+    const float parentArea = node->bounds.surfaceArea();
+    float bestCost = std::numeric_limits<float>::infinity();
+    int bestAxis = -1;
+    int bestSplitBin = -1;
+    if (parentArea > 0.0f) {
+        for (int axis = 0; axis < 3; ++axis) {
+            float centroidMin = std::numeric_limits<float>::infinity();
+            float centroidMax = -std::numeric_limits<float>::infinity();
+            for (uint32_t i = start; i < end; ++i) {
+                const float centroid = primitiveBounds[i].center()[axis];
+                centroidMin = std::min(centroidMin, centroid);
+                centroidMax = std::max(centroidMax, centroid);
+            }
+            const float centroidExtent = centroidMax - centroidMin;
+            if (centroidExtent <= 1e-8f)
+                continue;
+
+            std::array<Bin, binCount> bins;
+            for (uint32_t i = start; i < end; ++i) {
+                const float normalized = (primitiveBounds[i].center()[axis] - centroidMin) / centroidExtent;
+                const int binIndex = std::min(static_cast<int>(normalized * binCount), binCount - 1);
+                ++bins[binIndex].count;
+                bins[binIndex].bounds.expand(primitiveBounds[i]);
+            }
+
+            std::array<AABB, binCount> leftBounds;
+            std::array<AABB, binCount> rightBounds;
+            std::array<uint32_t, binCount> leftCounts{};
+            std::array<uint32_t, binCount> rightCounts{};
+            AABB accumulatedBounds;
+            uint32_t accumulatedCount = 0;
+            for (int i = 0; i < binCount; ++i) {
+                if (bins[i].count > 0)
+                    accumulatedBounds.expand(bins[i].bounds);
+                accumulatedCount += bins[i].count;
+                leftBounds[i] = accumulatedBounds;
+                leftCounts[i] = accumulatedCount;
+            }
+            accumulatedBounds = AABB();
+            accumulatedCount = 0;
+            for (int i = binCount - 1; i >= 0; --i) {
+                if (bins[i].count > 0)
+                    accumulatedBounds.expand(bins[i].bounds);
+                accumulatedCount += bins[i].count;
+                rightBounds[i] = accumulatedBounds;
+                rightCounts[i] = accumulatedCount;
+            }
+
+            for (int i = 0; i < binCount - 1; ++i) {
+                if (leftCounts[i] == 0 || rightCounts[i + 1] == 0)
+                    continue;
+                const float cost = 1.0f +
+                    (leftBounds[i].surfaceArea() * static_cast<float>(leftCounts[i]) +
+                     rightBounds[i + 1].surfaceArea() * static_cast<float>(rightCounts[i + 1])) / parentArea;
+                if (cost < bestCost) {
+                    bestCost = cost;
+                    bestAxis = axis;
+                    bestSplitBin = i;
+                }
+            }
         }
     }
 
-    // When all centers fall on one side, split the range in half to keep progress.
+    uint32_t split = start;
+    if (bestAxis >= 0) {
+        float centroidMin = std::numeric_limits<float>::infinity();
+        float centroidMax = -std::numeric_limits<float>::infinity();
+        for (uint32_t i = start; i < end; ++i) {
+            const float centroid = primitiveBounds[i].center()[bestAxis];
+            centroidMin = std::min(centroidMin, centroid);
+            centroidMax = std::max(centroidMax, centroid);
+        }
+        const float centroidExtent = centroidMax - centroidMin;
+        uint32_t right = end;
+        while (split < right) {
+            const float normalized = (primitiveBounds[split].center()[bestAxis] - centroidMin) / centroidExtent;
+            const int binIndex = std::min(static_cast<int>(normalized * binCount), binCount - 1);
+            if (binIndex <= bestSplitBin) {
+                ++split;
+            } else {
+                --right;
+                std::swap(primitiveBounds[split], primitiveBounds[right]);
+                std::swap(primitivesRefs[split], primitivesRefs[right]);
+            }
+        }
+    }
+
+    // Keep a balanced split when centroid bounds are degenerate, or when a
+    // highly skewed SAH split could make GPU traversal stacks too deep.
     const uint32_t count = end - start;
-    // Keep the deepest branch under roughly 60% of its parent's range. This
-    // bounds traversal depth for large, spatially skewed meshes.
     const uint32_t minimumChildSize = (count * 2) / 5;
     if (split == start || split == end || split - start < minimumChildSize || end - split < minimumChildSize)
         split = start + (end - start) / 2;
