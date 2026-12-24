@@ -99,9 +99,9 @@ Scene floatingGridScene(int seed) {
         return glm::vec3(randomFloat(0.25f, 1.0f), randomFloat(0.25f, 1.0f), randomFloat(0.25f, 1.0f));
     };
 
-    constexpr int columns = 7;
-    constexpr int rows = 7;
-    constexpr int layers = 7;
+    constexpr int columns = 10;
+    constexpr int rows = 10;
+    constexpr int layers = 10;
     constexpr float spacing = 2.0f;
     for (int layer = 0; layer < layers; ++layer) {
         for (int row = 0; row < rows; ++row) {
@@ -121,7 +121,7 @@ Scene floatingGridScene(int seed) {
                     materialType,
                     randomColor(),
                     materialType == Material::METAL ? 0.2f : 0.0f,
-                    emissive ? 1.0f : 0.0f,
+                    emissive ? 5.0f : 0.0f,
                     1.5f
                 );
 
@@ -145,7 +145,7 @@ Scene floatingGridScene(int seed) {
 Scene cornell() {
     Scene scene;
 
-    Box light = Box(glm::vec3(0.0, 10.0, 0.0), glm::vec3(1.0, 0.01, 1.0), Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 1.0, 0.0));
+    Box light = Box(glm::vec3(0.0, 10.0, 0.0), glm::vec3(1.0, 0.01, 1.0), Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 100.0, 0.0));
     scene.boxes.push_back(light);
 
     Plane floor = Plane(glm::vec3(0.0), glm::vec3(0.0, 1.0, 0.0), Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 0.0, 0.0));
@@ -161,13 +161,22 @@ Scene cornell() {
     Plane front = Plane(glm::vec3(-20.0, 0.0, 0.0), glm::vec3(1.0, 0.0, 0.0), Material(Material::DIFFUSE, glm::vec3(0.0), 0.0, 0.0, 0.0));
     scene.planes.push_back(front);
 
+    /*
     Sphere metal = Sphere(glm::vec3(3.0, 2.0, 2.0), 2.0, Material(Material::METAL, glm::vec3(1.0), 0.1, 0.0, 0.0));
     scene.spheres.push_back(metal);
     Sphere diffuse = Sphere(glm::vec3(2.0, 1.0, -2.0), 1.0, Material(Material::DIFFUSE, glm::vec3(1.0, 1.0, 0.0), 0.0, 0.0, 0.0));
     scene.spheres.push_back(diffuse);
     Box box = Box(glm::vec3(6.0, 3.0, -2.0), glm::vec3(3.0, 7.0, 3.0), Material(Material::DIELECTRIC, glm::vec3(0.0, 0.0, 1.0), 0.0, 0.0, 1.5));
     scene.boxes.push_back(box);
+    */
 
+    return scene;
+}
+
+Scene dragonScene() {
+    Scene scene;
+    scene.planes.emplace_back(glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+        Material(Material::DIFFUSE, glm::vec3(0.65f), 0.0f, 0.0f, 0.0f));
     return scene;
 }
 
@@ -175,8 +184,9 @@ void Scene::buildTriangles() {
     triangles.clear();
 
     for (const Model& model : models) {
+        const glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model.transform)));
         for (const Mesh& mesh : model.meshes) {
-            for (size_t i = 0; i < mesh.indices.size(); i += 3) {
+            for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
 
                 uint32_t i0 = mesh.indices[i + 0];
                 uint32_t i1 = mesh.indices[i + 1];
@@ -196,11 +206,14 @@ void Scene::buildTriangles() {
                 triangle.v1 = glm::vec3(model.transform * glm::vec4(p1, 1.0f));
                 triangle.v2 = glm::vec3(model.transform * glm::vec4(p2, 1.0f));
 
-                glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model.transform)));
+                const glm::vec3 faceNormal = glm::cross(triangle.v1 - triangle.v0, triangle.v2 - triangle.v0);
+                if (glm::dot(faceNormal, faceNormal) < 1e-12f)
+                    continue;
+                triangle.material = mesh.material;
 
-                triangle.n0 = glm::normalize(normalMatrix * n0);
-                triangle.n1 = glm::normalize(normalMatrix * n1);
-                triangle.n2 = glm::normalize(normalMatrix * n2);
+                triangle.n0 = glm::dot(n0, n0) > 1e-12f ? glm::normalize(normalMatrix * n0) : glm::normalize(faceNormal);
+                triangle.n1 = glm::dot(n1, n1) > 1e-12f ? glm::normalize(normalMatrix * n1) : glm::normalize(faceNormal);
+                triangle.n2 = glm::dot(n2, n2) > 1e-12f ? glm::normalize(normalMatrix * n2) : glm::normalize(faceNormal);
 
                 triangles.push_back(triangle);
             }

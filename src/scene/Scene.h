@@ -38,3 +38,4 @@ private:
 Scene randomScene(int seed);
 Scene floatingGridScene(int seed);
 Scene cornell();
+Scene dragonScene();

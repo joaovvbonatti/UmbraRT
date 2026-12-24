@@ -1,10 +1,13 @@
 #include "ui/SceneEditorPanel.h"
+#include "scene/model/ModelLoader.h"
 
 #include "glm/gtc/type_ptr.hpp"
+#include "glm/gtc/matrix_transform.hpp"
 #include "imgui.h"
 
 #include <cfloat>
 #include <string>
+#include <exception>
 
 namespace {
 bool drawSphereEditor(Sphere& sphere) {
@@ -77,6 +80,8 @@ bool drawPlaneEditor(Plane& plane) {
 
 bool SceneEditorPanel::draw(Scene& scene) {
     bool changed = false;
+    static char modelPath[512] = "assets/cube.obj";
+    static std::string modelLoadError;
 
     ImGui::Begin("Scene Editor");
 
@@ -180,15 +185,44 @@ bool SceneEditorPanel::draw(Scene& scene) {
     }
 
     if (ImGui::CollapsingHeader("Models")) {
+        ImGui::InputText("OBJ path", modelPath, sizeof(modelPath));
+        if (ImGui::Button("Load OBJ")) {
+            try {
+                scene.models.push_back(ModelLoader::load(modelPath));
+                scene.buildTriangles();
+                modelLoadError.clear();
+                changed = true;
+            } catch (const std::exception& error) {
+                modelLoadError = error.what();
+            }
+        }
+        if (!modelLoadError.empty())
+            ImGui::TextWrapped("%s", modelLoadError.c_str());
         for (size_t i = 0; i < scene.models.size(); ++i) {
             ImGui::PushID("Model");
             ImGui::PushID(static_cast<int>(i));
             if (ImGui::Selectable(("Model " + std::to_string(i)).c_str()))
                 ImGui::OpenPopup("EditObject");
             if (ImGui::BeginPopup("EditObject")) {
-                glm::vec3 position(scene.models[i].transform[3]);
-                if (ImGui::DragFloat3("Position", glm::value_ptr(position), 0.1f)) {
-                    scene.models[i].transform[3] = glm::vec4(position, 1.0f);
+                Model& model = scene.models[i];
+                ImGui::TextWrapped("%s", model.sourcePath.c_str());
+                bool transformChanged = false;
+                glm::vec3 position(model.transform[3]);
+                transformChanged |= ImGui::DragFloat3("Position", glm::value_ptr(position), 0.1f);
+                glm::vec3 scale(glm::length(glm::vec3(model.transform[0])),
+                                glm::length(glm::vec3(model.transform[1])),
+                                glm::length(glm::vec3(model.transform[2])));
+                transformChanged |= ImGui::DragFloat3("Scale", glm::value_ptr(scale), 0.01f, 0.001f, FLT_MAX);
+                transformChanged |= ImGui::DragFloat3("Rotation (degrees)", glm::value_ptr(model.rotationDegrees), 0.5f);
+                if (transformChanged) {
+                    const glm::vec3 radians = glm::radians(model.rotationDegrees);
+                    glm::mat4 rotation(1.0f);
+                    rotation = glm::rotate(rotation, radians.x, glm::vec3(1.0f, 0.0f, 0.0f));
+                    rotation = glm::rotate(rotation, radians.y, glm::vec3(0.0f, 1.0f, 0.0f));
+                    rotation = glm::rotate(rotation, radians.z, glm::vec3(0.0f, 0.0f, 1.0f));
+                    model.transform = glm::translate(glm::mat4(1.0f), position)
+                        * rotation
+                        * glm::scale(glm::mat4(1.0f), scale);
                     changed = true;
                     scene.buildTriangles();
                 }

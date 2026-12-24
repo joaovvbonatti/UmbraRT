@@ -65,6 +65,8 @@ struct GpuTriangle {
     glm::vec4 n0;
     glm::vec4 n1;
     glm::vec4 n2;
+    glm::vec4 albedoEmission;
+    glm::vec4 materialProperties;
 };
 
 struct GpuEmitterRef {
@@ -184,7 +186,9 @@ void ComputePass::uploadScene(const Scene& scene) {
     for (const Triangle& triangle : scene.triangles) {
         triangles.push_back({glm::vec4(triangle.v0, 1.0f), glm::vec4(triangle.v1, 1.0f),
             glm::vec4(triangle.v2, 1.0f), glm::vec4(triangle.n0, 0.0f),
-            glm::vec4(triangle.n1, 0.0f), glm::vec4(triangle.n2, 0.0f)});
+            glm::vec4(triangle.n1, 0.0f), glm::vec4(triangle.n2, 0.0f),
+            glm::vec4(triangle.material.albedo, triangle.material.emission),
+            glm::vec4(triangle.material.type, triangle.material.roughness, triangle.material.ior, 0.0f)});
     }
 
     std::vector<GpuEmitterRef> emitters;

@@ -9,7 +9,7 @@ UmbraRT is a C++/OpenGL renderer that traces rays directly on the GPU to produce
 
 - Realtime ray tracing rendered via custom shaders
 - Built-in geometric primitives: spheres, planes, and boxes
-- 3D model loading from `.obj` files via `tinyobjloader`, with triangle meshes.
+- 3D model loading from `.obj` files via `tinyobjloader`, including `.mtl` diffuse colors and mesh materials.
 - Material system to control surface appearance
 - Accumulation buffer to progressively refine the image across frames
 - Controllable camera and custom input system
@@ -56,6 +56,10 @@ cmake --build build
 ```
 
 > During the build, CMake automatically copies the `shaders/` and `assets/` folders next to the executable, so there's no need to move them manually.
+
+### Loading 3D models
+
+Open **Scene Editor → Models**, enter an OBJ path, and click **Load OBJ**. OBJ files are triangulated on import; referenced MTL files are resolved relative to the OBJ and their diffuse colors and basic material hints are applied. Model position and scale can be edited in the same panel.
 
 
 ## Controls

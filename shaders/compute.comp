@@ -32,6 +32,8 @@ struct Triangle {
     vec4 n0;
     vec4 n1;
     vec4 n2;
+    vec4 albedoEmission;
+    vec4 materialProperties;
 };
 
 struct BVHNode {
@@ -325,11 +327,11 @@ bool intersectTriangle(Ray ray, Triangle triangle, out HitInfo result) {
     result.t = t;
     result.position = origin + direction * t;
     result.normal = normalize(interpolatedNormal);
-    result.albedo = TRIANGLE_ALBEDO;
-    result.emission = 0.0;
-    result.materialType = MATERIAL_DIFFUSE;
-    result.roughness = 0.0;
-    result.ior = 1.5;
+    result.albedo = triangle.albedoEmission.xyz;
+    result.emission = triangle.albedoEmission.w;
+    result.materialType = int(triangle.materialProperties.x);
+    result.roughness = triangle.materialProperties.y;
+    result.ior = triangle.materialProperties.z;
     result.emitterArea = 0.0;
     result.hit = true;
     return true;
@@ -442,7 +444,7 @@ void traceBVH(Ray ray, inout HitInfo closestHit) {
     if (uBVHNodeCount <= 0)
         return;
 
-    int stack[32];
+    int stack[64];
     int stackSize = 0;
     int nodeIndex = 0;
     HitInfo candidate;
@@ -487,10 +489,10 @@ void traceBVH(Ray ray, inout HitInfo closestHit) {
 
         if (hitLeft && hitRight) {
             if (leftNear < rightNear) {
-                if (stackSize < 32) stack[stackSize++] = rightIndex;
+                if (stackSize < 64) stack[stackSize++] = rightIndex;
                 nodeIndex = leftIndex;
             } else {
-                if (stackSize < 32) stack[stackSize++] = leftIndex;
+                if (stackSize < 64) stack[stackSize++] = leftIndex;
                 nodeIndex = rightIndex;
             }
         } else if (hitLeft) {
@@ -625,7 +627,7 @@ bool traceOccluded(Ray ray, float maxDistance) {
         return false;
     }
 
-    int stack[32];
+    int stack[64];
     int stackSize = 0;
     int nodeIndex = 0;
     while (nodeIndex >= 0) {
@@ -665,10 +667,10 @@ bool traceOccluded(Ray ray, float maxDistance) {
                           bvhNodes[rightIndex].boundsMax.xyz, maxDistance, rightNear);
         if (hitLeft && hitRight) {
             if (leftNear < rightNear) {
-                if (stackSize < 32) stack[stackSize++] = rightIndex;
+                if (stackSize < 64) stack[stackSize++] = rightIndex;
                 nodeIndex = leftIndex;
             } else {
-                if (stackSize < 32) stack[stackSize++] = leftIndex;
+                if (stackSize < 64) stack[stackSize++] = leftIndex;
                 nodeIndex = rightIndex;
             }
         } else if (hitLeft) nodeIndex = leftIndex;

@@ -62,15 +62,16 @@ target_link_libraries(UmbraRT
         OpenGL::GL
 )
 
-add_custom_command(TARGET UmbraRT POST_BUILD
+add_custom_target(SyncRuntimeAssets ALL
         COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_SOURCE_DIR}/shaders
         $<TARGET_FILE_DIR:UmbraRT>/shaders
-
         COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_SOURCE_DIR}/assets
         $<TARGET_FILE_DIR:UmbraRT>/assets
+        VERBATIM
 )
+add_dependencies(UmbraRT SyncRuntimeAssets)
 
 # The compute shader is loaded from disk at runtime. Re-run the post-build
 # asset copy whenever it changes so the executable directory stays current.
