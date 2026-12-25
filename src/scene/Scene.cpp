@@ -253,6 +253,12 @@ Scene primitiveShowcase() {
     scene.capsules.back().height = 2.8f;
     scene.capsules.back().material = Material(Material::METAL, glm::vec3(0.12f, 0.68f, 0.72f), 0.18f, 0.0f, 1.5f);
 
+    scene.tori.emplace_back();
+    scene.tori.back().position = glm::vec3(0.0f, 1.1f, -5.7f);
+    scene.tori.back().majorRadius = 1.0f;
+    scene.tori.back().minorRadius = 0.32f;
+    scene.tori.back().material = Material(Material::METAL, glm::vec3(0.82f, 0.48f, 0.12f), 0.12f, 0.0f, 1.5f);
+
     Triangle triangle;
     triangle.v0 = glm::vec3(-4.0f, 0.03f, -3.4f);
     triangle.v1 = glm::vec3(-2.2f, 0.03f, -3.4f);

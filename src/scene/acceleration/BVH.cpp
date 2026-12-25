@@ -39,6 +39,10 @@ void BVH::build(const Scene& scene) {
         primitivesRefs.push_back({PrimitiveType::Capsule, i});
         primitiveBounds.push_back(scene.capsules[i].getAABB());
     }
+    for (uint32_t i = 0; i < scene.tori.size(); ++i) {
+        primitivesRefs.push_back({PrimitiveType::Torus, i});
+        primitiveBounds.push_back(scene.tori[i].getAABB());
+    }
     for (uint32_t i = 0; i < scene.triangles.size(); ++i) {
         primitivesRefs.push_back({PrimitiveType::Triangle, i});
         primitiveBounds.push_back(scene.triangles[i].getAABB());

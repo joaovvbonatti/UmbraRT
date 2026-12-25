@@ -60,9 +60,7 @@ layout(std430, binding = 4) readonly buffer BVHBuffer { BVHNode bvhNodes[]; };
 struct EmitterRef { ivec4 data; };
 layout(std430, binding = 5) readonly buffer EmitterBuffer { EmitterRef emitters[]; };
 layout(std430, binding = 6) readonly buffer BVHPrimitiveBuffer { BVHPrimitiveRef bvhPrimitives[]; };
-layout(std430, binding = 7) readonly buffer CylinderBuffer { Cylinder cylinders[]; };
-layout(std430, binding = 8) readonly buffer ConeBuffer { Cylinder cones[]; };
-layout(std430, binding = 9) readonly buffer CapsuleBuffer { Cylinder capsules[]; };
+layout(std430, binding = 7) readonly buffer ParametricShapeBuffer { Cylinder shapes[]; };
 
 uniform ivec2 uResolution;
 uniform int uSphereCount;
@@ -70,6 +68,7 @@ uniform int uBoxCount;
 uniform int uCylinderCount;
 uniform int uConeCount;
 uniform int uCapsuleCount;
+uniform int uTorusCount;
 uniform int uPlaneCount;
 uniform int uTriangleCount;
 uniform int uBVHNodeCount;
@@ -414,6 +413,39 @@ bool intersectCapsule(Ray ray, Cylinder capsule, out HitInfo result) {
     return true;
 }
 
+float torusDistance(vec3 p, float majorRadius, float minorRadius) {
+    vec2 q = vec2(length(p.xz) - majorRadius, p.y);
+    return length(q) - minorRadius;
+}
+
+bool intersectTorus(Ray ray, Cylinder torus, out HitInfo result) {
+    float majorRadius = max(torus.positionRadius.w, 0.0);
+    float minorRadius = max(torus.dimensions.x, 0.0);
+    if (majorRadius <= 0.0 || minorRadius <= 0.0) return false;
+    vec3 o = ray.origin - torus.positionRadius.xyz;
+    float t = 0.0;
+    bool found = false;
+    for (int step = 0; step < 192; ++step) {
+        vec3 p = o + ray.direction * t;
+        float distanceToSurface = torusDistance(p, majorRadius, minorRadius);
+        if (abs(distanceToSurface) < max(0.0005, t * 0.00002)) { found = true; break; }
+        if (t > 1000.0) break;
+        t += max(abs(distanceToSurface) * 0.8, 0.0005);
+    }
+    if (!found || t <= EPSILON) return false;
+    vec3 p = o + ray.direction * t;
+    const float e = 0.001;
+    vec3 gradient = vec3(
+        torusDistance(p + vec3(e,0,0), majorRadius, minorRadius) - torusDistance(p - vec3(e,0,0), majorRadius, minorRadius),
+        torusDistance(p + vec3(0,e,0), majorRadius, minorRadius) - torusDistance(p - vec3(0,e,0), majorRadius, minorRadius),
+        torusDistance(p + vec3(0,0,e), majorRadius, minorRadius) - torusDistance(p - vec3(0,0,e), majorRadius, minorRadius));
+    result.t=t; result.position=ray.origin+ray.direction*t; result.normal=normalize(gradient);
+    result.albedo=torus.albedoEmission.xyz; result.emission=torus.albedoEmission.w;
+    result.materialType=int(torus.materialProperties.x); result.roughness=torus.materialProperties.y;
+    result.ior=torus.materialProperties.z; result.emitterArea=0.0; result.hit=true;
+    return true;
+}
+
 bool intersectBox(Ray ray, Box box, out HitInfo result) {
     vec3 origin = ray.origin;
     vec3 direction = ray.direction;
@@ -596,13 +628,15 @@ void traceLinearPrimitives(Ray ray, inout HitInfo closestHit) {
             closestHit = candidate;
     }
     for (int i = 0; i < uCylinderCount; ++i) {
-        if (intersectCylinder(ray, cylinders[i], candidate) && candidate.t < closestHit.t)
+        if (intersectCylinder(ray, shapes[i], candidate) && candidate.t < closestHit.t)
             closestHit = candidate;
     }
     for (int i = 0; i < uConeCount; ++i)
-        if (intersectCone(ray, cones[i], candidate) && candidate.t < closestHit.t) closestHit = candidate;
+        if (intersectCone(ray, shapes[uCylinderCount + i], candidate) && candidate.t < closestHit.t) closestHit = candidate;
     for (int i = 0; i < uCapsuleCount; ++i)
-        if (intersectCapsule(ray, capsules[i], candidate) && candidate.t < closestHit.t) closestHit = candidate;
+        if (intersectCapsule(ray, shapes[uCylinderCount + uConeCount + i], candidate) && candidate.t < closestHit.t) closestHit = candidate;
+    for (int i = 0; i < uTorusCount; ++i)
+        if (intersectTorus(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + i], candidate) && candidate.t < closestHit.t) closestHit = candidate;
     for (int i = 0; i < uTriangleCount; ++i) {
         if (intersectTriangle(ray, triangles[i], candidate) && candidate.t < closestHit.t)
             closestHit = candidate;
@@ -640,12 +674,14 @@ void traceBVH(Ray ray, inout HitInfo closestHit) {
                 else if (primitive.x == 1 && primitiveIndex >= 0 && primitiveIndex < uBoxCount)
                     hit = intersectBox(ray, boxes[primitiveIndex], candidate);
                 else if (primitive.x == 2 && primitiveIndex >= 0 && primitiveIndex < uCylinderCount)
-                    hit = intersectCylinder(ray, cylinders[primitiveIndex], candidate);
+                    hit = intersectCylinder(ray, shapes[primitiveIndex], candidate);
                 else if (primitive.x == 3 && primitiveIndex >= 0 && primitiveIndex < uConeCount)
-                    hit = intersectCone(ray, cones[primitiveIndex], candidate);
+                    hit = intersectCone(ray, shapes[uCylinderCount + primitiveIndex], candidate);
                 else if (primitive.x == 4 && primitiveIndex >= 0 && primitiveIndex < uCapsuleCount)
-                    hit = intersectCapsule(ray, capsules[primitiveIndex], candidate);
-                else if (primitive.x == 5 && primitiveIndex >= 0 && primitiveIndex < uTriangleCount)
+                    hit = intersectCapsule(ray, shapes[uCylinderCount + uConeCount + primitiveIndex], candidate);
+                else if (primitive.x == 5 && primitiveIndex >= 0 && primitiveIndex < uTorusCount)
+                    hit = intersectTorus(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + primitiveIndex], candidate);
+                else if (primitive.x == 6 && primitiveIndex >= 0 && primitiveIndex < uTriangleCount)
                     hit = intersectTriangle(ray, triangles[primitiveIndex], candidate);
                 if (hit && candidate.t < closestHit.t)
                     closestHit = candidate;
@@ -801,12 +837,14 @@ bool traceOccluded(Ray ray, float maxDistance) {
                 return true;
         HitInfo cylinderHit;
         for (int i = 0; i < uCylinderCount; ++i)
-            if (intersectCylinder(ray, cylinders[i], cylinderHit) && cylinderHit.t < maxDistance)
+            if (intersectCylinder(ray, shapes[i], cylinderHit) && cylinderHit.t < maxDistance)
                 return true;
         for (int i = 0; i < uConeCount; ++i)
-            if (intersectCone(ray, cones[i], cylinderHit) && cylinderHit.t < maxDistance) return true;
+            if (intersectCone(ray, shapes[uCylinderCount + i], cylinderHit) && cylinderHit.t < maxDistance) return true;
         for (int i = 0; i < uCapsuleCount; ++i)
-            if (intersectCapsule(ray, capsules[i], cylinderHit) && cylinderHit.t < maxDistance) return true;
+            if (intersectCapsule(ray, shapes[uCylinderCount + uConeCount + i], cylinderHit) && cylinderHit.t < maxDistance) return true;
+        for (int i = 0; i < uTorusCount; ++i)
+            if (intersectTorus(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + i], cylinderHit) && cylinderHit.t < maxDistance) return true;
         for (int i = 0; i < uTriangleCount; ++i)
             if (occludesTriangle(ray, triangles[i], maxDistance))
                 return true;
@@ -838,12 +876,14 @@ bool traceOccluded(Ray ray, float maxDistance) {
                     hit = occludesBox(ray, boxes[index], maxDistance);
                 else if (primitive.x == 2 && index >= 0 && index < uCylinderCount) {
                     HitInfo cylinderHit;
-                    hit = intersectCylinder(ray, cylinders[index], cylinderHit) && cylinderHit.t < maxDistance;
+                    hit = intersectCylinder(ray, shapes[index], cylinderHit) && cylinderHit.t < maxDistance;
                 } else if (primitive.x == 3 && index >= 0 && index < uConeCount) {
-                    HitInfo primitiveHit; hit = intersectCone(ray, cones[index], primitiveHit) && primitiveHit.t < maxDistance;
+                    HitInfo primitiveHit; hit = intersectCone(ray, shapes[uCylinderCount + index], primitiveHit) && primitiveHit.t < maxDistance;
                 } else if (primitive.x == 4 && index >= 0 && index < uCapsuleCount) {
-                    HitInfo primitiveHit; hit = intersectCapsule(ray, capsules[index], primitiveHit) && primitiveHit.t < maxDistance;
-                } else if (primitive.x == 5 && index >= 0 && index < uTriangleCount)
+                    HitInfo primitiveHit; hit = intersectCapsule(ray, shapes[uCylinderCount + uConeCount + index], primitiveHit) && primitiveHit.t < maxDistance;
+                } else if (primitive.x == 5 && index >= 0 && index < uTorusCount) {
+                    HitInfo primitiveHit; hit = intersectTorus(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + index], primitiveHit) && primitiveHit.t < maxDistance;
+                } else if (primitive.x == 6 && index >= 0 && index < uTriangleCount)
                     hit = occludesTriangle(ray, triangles[index], maxDistance);
                 if (hit)
                     return true;

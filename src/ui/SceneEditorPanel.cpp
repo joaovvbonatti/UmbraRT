@@ -109,6 +109,14 @@ bool drawCapsuleEditor(Capsule& capsule) {
     return changed;
 }
 
+bool drawTorusEditor(Torus& torus) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(torus.position), 0.1f);
+    changed |= ImGui::DragFloat("Major radius", &torus.majorRadius, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Tube radius", &torus.minorRadius, 0.01f, 0.001f, FLT_MAX);
+    changed |= drawMaterialEditor(torus.material);
+    return changed;
+}
+
 bool drawMaterialEditor(Material& material) {
     bool changed = ImGui::ColorEdit3("Albedo", glm::value_ptr(material.albedo));
     changed |= ImGui::DragFloat("Emission", &material.emission, 0.1f, 0.0f, FLT_MAX);
@@ -168,6 +176,13 @@ bool SceneEditorPanel::draw(Scene& scene) {
             capsule.position = glm::vec3(0, 1, 0);
             capsule.material = Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 0.0, 1.5);
             scene.capsules.push_back(capsule);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Torus")) {
+            Torus torus;
+            torus.position = glm::vec3(0, 1, 0);
+            torus.material = Material(Material::METAL, glm::vec3(0.8f, 0.6f, 0.2f), 0.15f, 0.0f, 1.5f);
+            scene.tori.push_back(torus);
             changed = true;
         }
 
@@ -297,6 +312,18 @@ bool SceneEditorPanel::draw(Scene& scene) {
             }
             ImGui::PopID(); ImGui::PopID();
             if (remove) { scene.capsules.erase(scene.capsules.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Tori")) {
+        for (size_t i = 0; i < scene.tori.size();) {
+            ImGui::PushID("Torus"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Torus " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawTorusEditor(scene.tori[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup();
+            }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.tori.erase(scene.tori.begin() + i); changed = true; } else ++i;
         }
     }
 

@@ -6,6 +6,7 @@
 #include "scene/primitives/Cylinder.h"
 #include "scene/primitives/Cone.h"
 #include "scene/primitives/Capsule.h"
+#include "scene/primitives/Torus.h"
 #include "scene/primitives/Plane.h"
 #include "scene/primitives/Sphere.h"
 #include "scene/model/Model.h"
@@ -20,6 +21,7 @@ public:
     std::vector<Cylinder> cylinders;
     std::vector<Cone> cones;
     std::vector<Capsule> capsules;
+    std::vector<Torus> tori;
     std::vector<Plane> planes;
     std::vector<Model> models;
     std::vector<Triangle> triangles;
