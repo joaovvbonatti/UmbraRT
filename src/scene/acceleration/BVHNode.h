@@ -12,6 +12,8 @@ enum class PrimitiveType : uint32_t {
     Cone,
     Capsule,
     Torus,
+    Paraboloid,
+    Ellipsoid,
     Triangle
 };
 

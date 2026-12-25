@@ -26,7 +26,8 @@ public:
 
 private:
     enum UniformIndex {
-        UResolution, USphereCount, UBoxCount, UCylinderCount, UConeCount, UCapsuleCount, UTorusCount, UPlaneCount, UTriangleCount,
+        UResolution, USphereCount, UBoxCount, UCylinderCount, UConeCount, UCapsuleCount, UTorusCount,
+        UParaboloidCount, UEllipsoidCount, UPlaneCount, UTriangleCount,
         UBVHNodeCount, UEmitterCount, UUseBVH, UFrame, USampleCount,
         UMaxSampleLuminance, UCameraPosition, UCameraForward, UCameraRight,
         UCameraUp, UCameraScale, USkyColor, USkyHorizon, USkyIntensity, UMaxPathDepth,

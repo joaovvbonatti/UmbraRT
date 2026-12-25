@@ -117,6 +117,21 @@ bool drawTorusEditor(Torus& torus) {
     return changed;
 }
 
+bool drawParaboloidEditor(Paraboloid& paraboloid) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(paraboloid.position), 0.1f);
+    changed |= ImGui::DragFloat("Base radius", &paraboloid.baseRadius, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Height", &paraboloid.height, 0.01f, 0.001f, FLT_MAX);
+    changed |= drawMaterialEditor(paraboloid.material);
+    return changed;
+}
+
+bool drawEllipsoidEditor(Ellipsoid& ellipsoid) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(ellipsoid.position), 0.1f);
+    changed |= ImGui::DragFloat3("Radii", glm::value_ptr(ellipsoid.radii), 0.01f, 0.001f, FLT_MAX);
+    changed |= drawMaterialEditor(ellipsoid.material);
+    return changed;
+}
+
 bool drawMaterialEditor(Material& material) {
     bool changed = ImGui::ColorEdit3("Albedo", glm::value_ptr(material.albedo));
     changed |= ImGui::DragFloat("Emission", &material.emission, 0.1f, 0.0f, FLT_MAX);
@@ -183,6 +198,20 @@ bool SceneEditorPanel::draw(Scene& scene) {
             torus.position = glm::vec3(0, 1, 0);
             torus.material = Material(Material::METAL, glm::vec3(0.8f, 0.6f, 0.2f), 0.15f, 0.0f, 1.5f);
             scene.tori.push_back(torus);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Paraboloid")) {
+            Paraboloid paraboloid;
+            paraboloid.position = glm::vec3(0, 1, 0);
+            paraboloid.material = Material(Material::DIFFUSE, glm::vec3(0.85f, 0.55f, 0.16f), 0.0f, 0.0f, 1.5f);
+            scene.paraboloids.push_back(paraboloid);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Ellipsoid")) {
+            Ellipsoid ellipsoid;
+            ellipsoid.position = glm::vec3(0, 1, 0);
+            ellipsoid.material = Material(Material::DIFFUSE, glm::vec3(0.25f, 0.62f, 0.85f), 0.0f, 0.0f, 1.5f);
+            scene.ellipsoids.push_back(ellipsoid);
             changed = true;
         }
 
@@ -324,6 +353,30 @@ bool SceneEditorPanel::draw(Scene& scene) {
             }
             ImGui::PopID(); ImGui::PopID();
             if (remove) { scene.tori.erase(scene.tori.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Paraboloids")) {
+        for (size_t i = 0; i < scene.paraboloids.size();) {
+            ImGui::PushID("Paraboloid"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Paraboloid " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawParaboloidEditor(scene.paraboloids[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup();
+            }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.paraboloids.erase(scene.paraboloids.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Ellipsoids")) {
+        for (size_t i = 0; i < scene.ellipsoids.size();) {
+            ImGui::PushID("Ellipsoid"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Ellipsoid " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawEllipsoidEditor(scene.ellipsoids[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup();
+            }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.ellipsoids.erase(scene.ellipsoids.begin() + i); changed = true; } else ++i;
         }
     }
 

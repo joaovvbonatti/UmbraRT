@@ -7,6 +7,8 @@
 #include "scene/primitives/Cone.h"
 #include "scene/primitives/Capsule.h"
 #include "scene/primitives/Torus.h"
+#include "scene/primitives/Paraboloid.h"
+#include "scene/primitives/Ellipsoid.h"
 #include "scene/primitives/Plane.h"
 #include "scene/primitives/Sphere.h"
 #include "scene/model/Model.h"
@@ -22,6 +24,8 @@ public:
     std::vector<Cone> cones;
     std::vector<Capsule> capsules;
     std::vector<Torus> tori;
+    std::vector<Paraboloid> paraboloids;
+    std::vector<Ellipsoid> ellipsoids;
     std::vector<Plane> planes;
     std::vector<Model> models;
     std::vector<Triangle> triangles;

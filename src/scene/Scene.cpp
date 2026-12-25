@@ -259,6 +259,17 @@ Scene primitiveShowcase() {
     scene.tori.back().minorRadius = 0.32f;
     scene.tori.back().material = Material(Material::METAL, glm::vec3(0.82f, 0.48f, 0.12f), 0.12f, 0.0f, 1.5f);
 
+    scene.paraboloids.emplace_back();
+    scene.paraboloids.back().position = glm::vec3(4.2f, 1.0f, -5.7f);
+    scene.paraboloids.back().baseRadius = 0.85f;
+    scene.paraboloids.back().height = 2.0f;
+    scene.paraboloids.back().material = Material(Material::DIFFUSE, glm::vec3(0.86f, 0.52f, 0.16f), 0.0f, 0.0f, 1.5f);
+
+    scene.ellipsoids.emplace_back();
+    scene.ellipsoids.back().position = glm::vec3(-4.2f, 1.0f, -5.7f);
+    scene.ellipsoids.back().radii = glm::vec3(1.0f, 0.7f, 0.55f);
+    scene.ellipsoids.back().material = Material(Material::METAL, glm::vec3(0.24f, 0.58f, 0.82f), 0.16f, 0.0f, 1.5f);
+
     Triangle triangle;
     triangle.v0 = glm::vec3(-4.0f, 0.03f, -3.4f);
     triangle.v1 = glm::vec3(-2.2f, 0.03f, -3.4f);
