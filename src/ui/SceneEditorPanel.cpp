@@ -149,6 +149,23 @@ bool drawHyperboloidEditor(Hyperboloid& surface) {
     return changed;
 }
 
+bool drawEllipticParaboloidEditor(EllipticParaboloid& surface) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(surface.position), 0.1f);
+    changed |= ImGui::DragFloat2("Radii X/Z", glm::value_ptr(surface.radii), 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Height", &surface.height, 0.01f, 0.001f, FLT_MAX);
+    changed |= drawMaterialEditor(surface.material);
+    return changed;
+}
+
+bool drawTwoSheetHyperboloidEditor(HyperboloidTwoSheets& surface) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(surface.position), 0.1f);
+    changed |= ImGui::DragFloat2("Waist radii X/Z", glm::value_ptr(surface.radii), 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Vertical radius", &surface.verticalRadius, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Half height", &surface.halfHeight, 0.01f, 0.001f, FLT_MAX);
+    changed |= drawMaterialEditor(surface.material);
+    return changed;
+}
+
 bool drawMaterialEditor(Material& material) {
     bool changed = ImGui::ColorEdit3("Albedo", glm::value_ptr(material.albedo));
     changed |= ImGui::DragFloat("Emission", &material.emission, 0.1f, 0.0f, FLT_MAX);
@@ -243,6 +260,20 @@ bool SceneEditorPanel::draw(Scene& scene) {
             surface.position = glm::vec3(0, 1, 0);
             surface.material = Material(Material::METAL, glm::vec3(0.25f, 0.72f, 0.48f), 0.18f, 0.0f, 1.5f);
             scene.hyperboloids.push_back(surface);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Elliptic paraboloid")) {
+            EllipticParaboloid surface;
+            surface.position = glm::vec3(0, 1, 0);
+            surface.material = Material(Material::DIFFUSE, glm::vec3(0.84f, 0.62f, 0.18f), 0.0f, 0.0f, 1.5f);
+            scene.ellipticParaboloids.push_back(surface);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Hyperboloid (two sheets)")) {
+            HyperboloidTwoSheets surface;
+            surface.position = glm::vec3(0, 1, 0);
+            surface.material = Material(Material::METAL, glm::vec3(0.66f, 0.28f, 0.72f), 0.16f, 0.0f, 1.5f);
+            scene.hyperboloidsTwoSheets.push_back(surface);
             changed = true;
         }
 
@@ -432,6 +463,30 @@ bool SceneEditorPanel::draw(Scene& scene) {
             }
             ImGui::PopID(); ImGui::PopID();
             if (remove) { scene.hyperboloids.erase(scene.hyperboloids.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Elliptic paraboloids")) {
+        for (size_t i = 0; i < scene.ellipticParaboloids.size();) {
+            ImGui::PushID("EllipticParaboloid"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Elliptic paraboloid " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawEllipticParaboloidEditor(scene.ellipticParaboloids[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup();
+            }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.ellipticParaboloids.erase(scene.ellipticParaboloids.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Hyperboloids (two sheets)")) {
+        for (size_t i = 0; i < scene.hyperboloidsTwoSheets.size();) {
+            ImGui::PushID("HyperboloidTwoSheets"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Hyperboloid (two sheets) " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawTwoSheetHyperboloidEditor(scene.hyperboloidsTwoSheets[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup();
+            }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.hyperboloidsTwoSheets.erase(scene.hyperboloidsTwoSheets.begin() + i); changed = true; } else ++i;
         }
     }
 

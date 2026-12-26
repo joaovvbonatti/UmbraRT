@@ -132,7 +132,7 @@ ComputePass::ComputePass() {
     static constexpr const char* uniformNames[UniformCount] = {
         "uResolution", "uSphereCount", "uBoxCount", "uCylinderCount", "uConeCount", "uCapsuleCount", "uTorusCount",
         "uParaboloidCount", "uEllipsoidCount", "uPlaneCount", "uTriangleCount",
-        "uHyperbolicParaboloidCount", "uHyperboloidCount",
+        "uHyperbolicParaboloidCount", "uHyperboloidCount", "uEllipticParaboloidCount", "uHyperboloidTwoSheetsCount",
         "uBVHNodeCount", "uEmitterCount", "uUseBVH", "uFrame", "uSampleCount",
         "uMaxSampleLuminance", "uCameraPosition", "uCameraForward", "uCameraRight",
         "uCameraUp", "uCameraScale", "uSkyColor", "uSkyHorizon", "uSkyIntensity",
@@ -238,6 +238,18 @@ void ComputePass::uploadScene(const Scene& scene) {
             glm::vec4(saddle.material.type, saddle.material.roughness, saddle.material.ior, 0.0f)});
     }
     for (const Hyperboloid& hyperboloid : scene.hyperboloids) {
+        parametricShapes.push_back({glm::vec4(hyperboloid.position, hyperboloid.radii.x),
+            glm::vec4(hyperboloid.radii.y, hyperboloid.verticalRadius, hyperboloid.halfHeight, 0.0f),
+            glm::vec4(hyperboloid.material.albedo, hyperboloid.material.emission),
+            glm::vec4(hyperboloid.material.type, hyperboloid.material.roughness, hyperboloid.material.ior, 0.0f)});
+    }
+    for (const EllipticParaboloid& paraboloid : scene.ellipticParaboloids) {
+        parametricShapes.push_back({glm::vec4(paraboloid.position, 0.0f),
+            glm::vec4(paraboloid.radii.x, paraboloid.radii.y, paraboloid.height, 0.0f),
+            glm::vec4(paraboloid.material.albedo, paraboloid.material.emission),
+            glm::vec4(paraboloid.material.type, paraboloid.material.roughness, paraboloid.material.ior, 0.0f)});
+    }
+    for (const HyperboloidTwoSheets& hyperboloid : scene.hyperboloidsTwoSheets) {
         parametricShapes.push_back({glm::vec4(hyperboloid.position, hyperboloid.radii.x),
             glm::vec4(hyperboloid.radii.y, hyperboloid.verticalRadius, hyperboloid.halfHeight, 0.0f),
             glm::vec4(hyperboloid.material.albedo, hyperboloid.material.emission),
@@ -371,6 +383,8 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform1i(uniformLocations[UEllipsoidCount], static_cast<GLint>(scene.ellipsoids.size()));
     glUniform1i(uniformLocations[UHyperbolicParaboloidCount], static_cast<GLint>(scene.hyperbolicParaboloids.size()));
     glUniform1i(uniformLocations[UHyperboloidCount], static_cast<GLint>(scene.hyperboloids.size()));
+    glUniform1i(uniformLocations[UEllipticParaboloidCount], static_cast<GLint>(scene.ellipticParaboloids.size()));
+    glUniform1i(uniformLocations[UHyperboloidTwoSheetsCount], static_cast<GLint>(scene.hyperboloidsTwoSheets.size()));
     glUniform1i(uniformLocations[UPlaneCount], static_cast<GLint>(scene.planes.size()));
     glUniform1i(uniformLocations[UTriangleCount], static_cast<GLint>(scene.triangles.size()));
     glUniform1i(uniformLocations[UBVHNodeCount], bvhNodeCount);

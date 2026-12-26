@@ -11,6 +11,8 @@
 #include "scene/primitives/Ellipsoid.h"
 #include "scene/primitives/HyperbolicParaboloid.h"
 #include "scene/primitives/Hyperboloid.h"
+#include "scene/primitives/EllipticParaboloid.h"
+#include "scene/primitives/HyperboloidTwoSheets.h"
 #include "scene/primitives/Plane.h"
 #include "scene/primitives/Sphere.h"
 #include "scene/model/Model.h"
@@ -30,6 +32,8 @@ public:
     std::vector<Ellipsoid> ellipsoids;
     std::vector<HyperbolicParaboloid> hyperbolicParaboloids;
     std::vector<Hyperboloid> hyperboloids;
+    std::vector<EllipticParaboloid> ellipticParaboloids;
+    std::vector<HyperboloidTwoSheets> hyperboloidsTwoSheets;
     std::vector<Plane> planes;
     std::vector<Model> models;
     std::vector<Triangle> triangles;

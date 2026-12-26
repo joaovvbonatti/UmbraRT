@@ -283,6 +283,19 @@ Scene primitiveShowcase() {
     scene.hyperboloids.back().halfHeight = 1.1f;
     scene.hyperboloids.back().material = Material(Material::METAL, glm::vec3(0.22f, 0.68f, 0.48f), 0.13f, 0.0f, 1.5f);
 
+    scene.ellipticParaboloids.emplace_back();
+    scene.ellipticParaboloids.back().position = glm::vec3(-4.2f, 1.2f, -11.0f);
+    scene.ellipticParaboloids.back().radii = glm::vec2(0.85f, 0.55f);
+    scene.ellipticParaboloids.back().height = 1.5f;
+    scene.ellipticParaboloids.back().material = Material(Material::DIFFUSE, glm::vec3(0.88f, 0.60f, 0.15f), 0.0f, 0.0f, 1.5f);
+
+    scene.hyperboloidsTwoSheets.emplace_back();
+    scene.hyperboloidsTwoSheets.back().position = glm::vec3(4.2f, 2.2f, -11.0f);
+    scene.hyperboloidsTwoSheets.back().radii = glm::vec2(0.55f, 0.75f);
+    scene.hyperboloidsTwoSheets.back().verticalRadius = 0.7f;
+    scene.hyperboloidsTwoSheets.back().halfHeight = 1.45f;
+    scene.hyperboloidsTwoSheets.back().material = Material(Material::METAL, glm::vec3(0.66f, 0.28f, 0.72f), 0.15f, 0.0f, 1.5f);
+
     Triangle triangle;
     triangle.v0 = glm::vec3(-4.0f, 0.03f, -3.4f);
     triangle.v1 = glm::vec3(-2.2f, 0.03f, -3.4f);
