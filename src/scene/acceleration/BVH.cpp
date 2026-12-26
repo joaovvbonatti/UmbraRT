@@ -67,6 +67,14 @@ void BVH::build(const Scene& scene) {
         primitivesRefs.push_back({PrimitiveType::HyperboloidTwoSheets, i});
         primitiveBounds.push_back(scene.hyperboloidsTwoSheets[i].getAABB());
     }
+    for (uint32_t i = 0; i < scene.prisms.size(); ++i) {
+        primitivesRefs.push_back({PrimitiveType::Prism, i});
+        primitiveBounds.push_back(scene.prisms[i].getAABB());
+    }
+    for (uint32_t i = 0; i < scene.pyramids.size(); ++i) {
+        primitivesRefs.push_back({PrimitiveType::Pyramid, i});
+        primitiveBounds.push_back(scene.pyramids[i].getAABB());
+    }
     for (uint32_t i = 0; i < scene.triangles.size(); ++i) {
         primitivesRefs.push_back({PrimitiveType::Triangle, i});
         primitiveBounds.push_back(scene.triangles[i].getAABB());

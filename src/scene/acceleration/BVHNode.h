@@ -18,6 +18,8 @@ enum class PrimitiveType : uint32_t {
     Hyperboloid,
     EllipticParaboloid,
     HyperboloidTwoSheets,
+    Prism,
+    Pyramid,
     Triangle
 };
 

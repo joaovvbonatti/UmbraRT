@@ -308,6 +308,20 @@ Scene primitiveShowcase() {
     scene.rectangles.back().halfSize = glm::vec2(0.95f, 0.65f);
     scene.rectangles.back().material = Material(Material::METAL, glm::vec3(0.16f, 0.42f, 0.82f), 0.12f, 0.0f, 1.5f);
 
+    scene.prisms.emplace_back();
+    scene.prisms.back().position = glm::vec3(-2.2f, 1.0f, -13.0f);
+    scene.prisms.back().radius = 0.8f;
+    scene.prisms.back().height = 2.0f;
+    scene.prisms.back().sides = 6;
+    scene.prisms.back().material = Material(Material::METAL, glm::vec3(0.18f, 0.66f, 0.72f), 0.16f, 0.0f, 1.5f);
+
+    scene.pyramids.emplace_back();
+    scene.pyramids.back().position = glm::vec3(2.2f, 1.0f, -13.0f);
+    scene.pyramids.back().radius = 0.9f;
+    scene.pyramids.back().height = 2.0f;
+    scene.pyramids.back().sides = 4;
+    scene.pyramids.back().material = Material(Material::DIFFUSE, glm::vec3(0.78f, 0.52f, 0.16f), 0.0f, 0.0f, 1.5f);
+
     Triangle triangle;
     triangle.v0 = glm::vec3(-4.0f, 0.03f, -3.4f);
     triangle.v1 = glm::vec3(-2.2f, 0.03f, -3.4f);

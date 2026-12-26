@@ -182,6 +182,24 @@ bool drawRectangleEditor(Rectangle& rectangle) {
     return changed;
 }
 
+bool drawPrismEditor(Prism& prism) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(prism.position), 0.1f);
+    changed |= ImGui::DragFloat("Circumradius", &prism.radius, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Height", &prism.height, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::SliderInt("Sides", &prism.sides, 3, 16);
+    changed |= drawMaterialEditor(prism.material);
+    return changed;
+}
+
+bool drawPyramidEditor(Pyramid& pyramid) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(pyramid.position), 0.1f);
+    changed |= ImGui::DragFloat("Base circumradius", &pyramid.radius, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Height", &pyramid.height, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::SliderInt("Sides", &pyramid.sides, 3, 16);
+    changed |= drawMaterialEditor(pyramid.material);
+    return changed;
+}
+
 bool drawMaterialEditor(Material& material) {
     bool changed = ImGui::ColorEdit3("Albedo", glm::value_ptr(material.albedo));
     changed |= ImGui::DragFloat("Emission", &material.emission, 0.1f, 0.0f, FLT_MAX);
@@ -304,6 +322,20 @@ bool SceneEditorPanel::draw(Scene& scene) {
             rectangle.position = glm::vec3(0, 1, 0);
             rectangle.material = Material(Material::DIFFUSE, glm::vec3(0.72f), 0.0f, 0.0f, 1.5f);
             scene.rectangles.push_back(rectangle);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Prism")) {
+            Prism prism;
+            prism.position = glm::vec3(0, 1, 0);
+            prism.material = Material(Material::DIFFUSE, glm::vec3(0.68f, 0.42f, 0.2f), 0.0f, 0.0f, 1.5f);
+            scene.prisms.push_back(prism);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Pyramid")) {
+            Pyramid pyramid;
+            pyramid.position = glm::vec3(0, 1, 0);
+            pyramid.material = Material(Material::DIFFUSE, glm::vec3(0.72f, 0.32f, 0.18f), 0.0f, 0.0f, 1.5f);
+            scene.pyramids.push_back(pyramid);
             changed = true;
         }
 
@@ -541,6 +573,26 @@ bool SceneEditorPanel::draw(Scene& scene) {
             }
             ImGui::PopID(); ImGui::PopID();
             if (remove) { scene.rectangles.erase(scene.rectangles.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Prisms")) {
+        for (size_t i = 0; i < scene.prisms.size();) {
+            ImGui::PushID("Prism"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Prism " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) { changed |= drawPrismEditor(scene.prisms[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup(); }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.prisms.erase(scene.prisms.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Pyramids")) {
+        for (size_t i = 0; i < scene.pyramids.size();) {
+            ImGui::PushID("Pyramid"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Pyramid " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) { changed |= drawPyramidEditor(scene.pyramids[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup(); }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.pyramids.erase(scene.pyramids.begin() + i); changed = true; } else ++i;
         }
     }
 

@@ -134,6 +134,7 @@ ComputePass::ComputePass() {
         "uResolution", "uSphereCount", "uBoxCount", "uCylinderCount", "uConeCount", "uCapsuleCount", "uTorusCount",
         "uParaboloidCount", "uEllipsoidCount", "uPlaneCount", "uTriangleCount",
         "uHyperbolicParaboloidCount", "uHyperboloidCount", "uEllipticParaboloidCount", "uHyperboloidTwoSheetsCount",
+        "uPrismCount", "uPyramidCount",
         "uBVHNodeCount", "uEmitterCount", "uUseBVH", "uFrame", "uSampleCount",
         "uMaxSampleLuminance", "uCameraPosition", "uCameraForward", "uCameraRight",
         "uCameraUp", "uCameraScale", "uSkyColor", "uSkyHorizon", "uSkyIntensity",
@@ -255,6 +256,16 @@ void ComputePass::uploadScene(const Scene& scene) {
             glm::vec4(hyperboloid.radii.y, hyperboloid.verticalRadius, hyperboloid.halfHeight, 0.0f),
             glm::vec4(hyperboloid.material.albedo, hyperboloid.material.emission),
             glm::vec4(hyperboloid.material.type, hyperboloid.material.roughness, hyperboloid.material.ior, 0.0f)});
+    }
+    for (const Prism& prism : scene.prisms) {
+        parametricShapes.push_back({glm::vec4(prism.position, prism.radius), glm::vec4(prism.height, static_cast<float>(prism.sides), 0, 0),
+            glm::vec4(prism.material.albedo, prism.material.emission),
+            glm::vec4(prism.material.type, prism.material.roughness, prism.material.ior, 0.0f)});
+    }
+    for (const Pyramid& pyramid : scene.pyramids) {
+        parametricShapes.push_back({glm::vec4(pyramid.position, pyramid.radius), glm::vec4(pyramid.height, static_cast<float>(pyramid.sides), 0, 0),
+            glm::vec4(pyramid.material.albedo, pyramid.material.emission),
+            glm::vec4(pyramid.material.type, pyramid.material.roughness, pyramid.material.ior, 0.0f)});
     }
 
     std::vector<GpuPlane> planes;
@@ -398,6 +409,8 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform1i(uniformLocations[UHyperboloidCount], static_cast<GLint>(scene.hyperboloids.size()));
     glUniform1i(uniformLocations[UEllipticParaboloidCount], static_cast<GLint>(scene.ellipticParaboloids.size()));
     glUniform1i(uniformLocations[UHyperboloidTwoSheetsCount], static_cast<GLint>(scene.hyperboloidsTwoSheets.size()));
+    glUniform1i(uniformLocations[UPrismCount], static_cast<GLint>(scene.prisms.size()));
+    glUniform1i(uniformLocations[UPyramidCount], static_cast<GLint>(scene.pyramids.size()));
     glUniform1i(uniformLocations[UPlaneCount], static_cast<GLint>(scene.planes.size() + scene.disks.size() + scene.rectangles.size()));
     glUniform1i(uniformLocations[UTriangleCount], static_cast<GLint>(scene.triangles.size()));
     glUniform1i(uniformLocations[UBVHNodeCount], bvhNodeCount);
