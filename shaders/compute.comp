@@ -80,6 +80,7 @@ uniform int uPrismCount;
 uniform int uPyramidCount;
 uniform int uConeFrustumCount;
 uniform int uTruncatedPrismCount;
+uniform int uRoundedBoxCount;
 uniform int uPlaneCount;
 uniform int uTriangleCount;
 uniform int uBVHNodeCount;
@@ -718,6 +719,35 @@ bool intersectConeFrustum(Ray ray, Cylinder frustum, out HitInfo result) {
     return true;
 }
 
+float roundedBoxDistance(vec3 p, vec3 halfSize, float radius) {
+    vec3 q=abs(p)-(halfSize-vec3(radius));
+    return length(max(q,vec3(0.0)))+min(max(q.x,max(q.y,q.z)),0.0)-radius;
+}
+
+bool intersectRoundedBox(Ray ray, Cylinder box, out HitInfo result) {
+    vec3 halfSize=max(box.dimensions.xyz*0.5,vec3(0.001));
+    float radius=clamp(box.positionRadius.w,0.0,min(halfSize.x,min(halfSize.y,halfSize.z)));
+    vec3 o=ray.origin-box.positionRadius.xyz;
+    float t=0.0; bool found=false;
+    for(int step=0;step<192;++step) {
+        float d=roundedBoxDistance(o+ray.direction*t,halfSize,radius);
+        if(abs(d)<max(0.0005,t*0.00002)) { found=true; break; }
+        if(t>1000.0) break;
+        t+=max(abs(d)*0.8,0.0005);
+    }
+    if(!found || t<=EPSILON) return false;
+    vec3 p=o+ray.direction*t; const float e=0.001;
+    vec3 gradient=vec3(
+        roundedBoxDistance(p+vec3(e,0,0),halfSize,radius)-roundedBoxDistance(p-vec3(e,0,0),halfSize,radius),
+        roundedBoxDistance(p+vec3(0,e,0),halfSize,radius)-roundedBoxDistance(p-vec3(0,e,0),halfSize,radius),
+        roundedBoxDistance(p+vec3(0,0,e),halfSize,radius)-roundedBoxDistance(p-vec3(0,0,e),halfSize,radius));
+    result.t=t; result.position=ray.origin+ray.direction*t; result.normal=normalize(gradient);
+    result.albedo=box.albedoEmission.xyz; result.emission=box.albedoEmission.w;
+    result.materialType=int(box.materialProperties.x); result.roughness=box.materialProperties.y;
+    result.ior=box.materialProperties.z; result.emitterArea=0.0; result.hit=true;
+    return true;
+}
+
 bool intersectRegularPolyhedron(Ray ray, Cylinder shape, bool pyramid, out HitInfo result) {
     int sides=clamp(int(shape.dimensions.y+0.5),3,16);
     int faceCount=sides+(pyramid?1:2);
@@ -960,6 +990,8 @@ void traceLinearPrimitives(Ray ray, inout HitInfo closestHit) {
         if (intersectConeFrustum(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + uHyperboloidCount + uEllipticParaboloidCount + uHyperboloidTwoSheetsCount + uPrismCount + uPyramidCount + i], candidate) && candidate.t < closestHit.t) closestHit = candidate;
     for (int i = 0; i < uTruncatedPrismCount; ++i)
         if (intersectRegularPolyhedron(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + uHyperboloidCount + uEllipticParaboloidCount + uHyperboloidTwoSheetsCount + uPrismCount + uPyramidCount + uConeFrustumCount + i], false, candidate) && candidate.t < closestHit.t) closestHit = candidate;
+    for (int i = 0; i < uRoundedBoxCount; ++i)
+        if (intersectRoundedBox(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + uHyperboloidCount + uEllipticParaboloidCount + uHyperboloidTwoSheetsCount + uPrismCount + uPyramidCount + uConeFrustumCount + uTruncatedPrismCount + i], candidate) && candidate.t < closestHit.t) closestHit = candidate;
     for (int i = 0; i < uTriangleCount; ++i) {
         if (intersectTriangle(ray, triangles[i], candidate) && candidate.t < closestHit.t)
             closestHit = candidate;
@@ -1024,7 +1056,9 @@ void traceBVH(Ray ray, inout HitInfo closestHit) {
                     hit = intersectConeFrustum(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + uHyperboloidCount + uEllipticParaboloidCount + uHyperboloidTwoSheetsCount + uPrismCount + uPyramidCount + primitiveIndex], candidate);
                 else if (primitive.x == 15 && primitiveIndex >= 0 && primitiveIndex < uTruncatedPrismCount)
                     hit = intersectRegularPolyhedron(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + uHyperboloidCount + uEllipticParaboloidCount + uHyperboloidTwoSheetsCount + uPrismCount + uPyramidCount + uConeFrustumCount + primitiveIndex], false, candidate);
-                else if (primitive.x == 16 && primitiveIndex >= 0 && primitiveIndex < uTriangleCount)
+                else if (primitive.x == 16 && primitiveIndex >= 0 && primitiveIndex < uRoundedBoxCount)
+                    hit = intersectRoundedBox(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + uHyperboloidCount + uEllipticParaboloidCount + uHyperboloidTwoSheetsCount + uPrismCount + uPyramidCount + uConeFrustumCount + uTruncatedPrismCount + primitiveIndex], candidate);
+                else if (primitive.x == 17 && primitiveIndex >= 0 && primitiveIndex < uTriangleCount)
                     hit = intersectTriangle(ray, triangles[primitiveIndex], candidate);
                 if (hit && candidate.t < closestHit.t)
                     closestHit = candidate;
@@ -1205,6 +1239,8 @@ bool traceOccluded(Ray ray, float maxDistance) {
             if (intersectConeFrustum(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + uHyperboloidCount + uEllipticParaboloidCount + uHyperboloidTwoSheetsCount + uPrismCount + uPyramidCount + i], cylinderHit) && cylinderHit.t < maxDistance) return true;
         for (int i = 0; i < uTruncatedPrismCount; ++i)
             if (intersectRegularPolyhedron(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + uHyperboloidCount + uEllipticParaboloidCount + uHyperboloidTwoSheetsCount + uPrismCount + uPyramidCount + uConeFrustumCount + i], false, cylinderHit) && cylinderHit.t < maxDistance) return true;
+        for (int i = 0; i < uRoundedBoxCount; ++i)
+            if (intersectRoundedBox(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + uHyperboloidCount + uEllipticParaboloidCount + uHyperboloidTwoSheetsCount + uPrismCount + uPyramidCount + uConeFrustumCount + uTruncatedPrismCount + i], cylinderHit) && cylinderHit.t < maxDistance) return true;
         for (int i = 0; i < uTriangleCount; ++i)
             if (occludesTriangle(ray, triangles[i], maxDistance))
                 return true;
@@ -1263,7 +1299,9 @@ bool traceOccluded(Ray ray, float maxDistance) {
                     HitInfo primitiveHit; hit = intersectConeFrustum(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + uHyperboloidCount + uEllipticParaboloidCount + uHyperboloidTwoSheetsCount + uPrismCount + uPyramidCount + index], primitiveHit) && primitiveHit.t < maxDistance;
                 } else if (primitive.x == 15 && index >= 0 && index < uTruncatedPrismCount) {
                     HitInfo primitiveHit; hit = intersectRegularPolyhedron(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + uHyperboloidCount + uEllipticParaboloidCount + uHyperboloidTwoSheetsCount + uPrismCount + uPyramidCount + uConeFrustumCount + index], false, primitiveHit) && primitiveHit.t < maxDistance;
-                } else if (primitive.x == 16 && index >= 0 && index < uTriangleCount)
+                } else if (primitive.x == 16 && index >= 0 && index < uRoundedBoxCount) {
+                    HitInfo primitiveHit; hit = intersectRoundedBox(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + uHyperboloidCount + uEllipticParaboloidCount + uHyperboloidTwoSheetsCount + uPrismCount + uPyramidCount + uConeFrustumCount + uTruncatedPrismCount + index], primitiveHit) && primitiveHit.t < maxDistance;
+                } else if (primitive.x == 17 && index >= 0 && index < uTriangleCount)
                     hit = occludesTriangle(ray, triangles[index], maxDistance);
                 if (hit)
                     return true;

@@ -219,6 +219,14 @@ bool drawTruncatedPrismEditor(TruncatedPrism& prism) {
     return changed;
 }
 
+bool drawRoundedBoxEditor(RoundedBox& box) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(box.position), 0.1f);
+    changed |= ImGui::DragFloat3("Size", glm::value_ptr(box.size), 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Corner radius", &box.cornerRadius, 0.01f, 0.0f, FLT_MAX);
+    changed |= drawMaterialEditor(box.material);
+    return changed;
+}
+
 bool drawMaterialEditor(Material& material) {
     bool changed = ImGui::ColorEdit3("Albedo", glm::value_ptr(material.albedo));
     changed |= ImGui::DragFloat("Emission", &material.emission, 0.1f, 0.0f, FLT_MAX);
@@ -369,6 +377,13 @@ bool SceneEditorPanel::draw(Scene& scene) {
             prism.position = glm::vec3(0, 1, 0);
             prism.material = Material(Material::DIFFUSE, glm::vec3(0.20f, 0.64f, 0.72f), 0.0f, 0.0f, 1.5f);
             scene.truncatedPrisms.push_back(prism);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Rounded box")) {
+            RoundedBox box;
+            box.position = glm::vec3(0, 1, 0);
+            box.material = Material(Material::DIFFUSE, glm::vec3(0.3f, 0.65f, 0.8f), 0.0f, 0.0f, 1.5f);
+            scene.roundedBoxes.push_back(box);
             changed = true;
         }
 
@@ -646,6 +661,16 @@ bool SceneEditorPanel::draw(Scene& scene) {
             if (ImGui::BeginPopup("EditObject")) { changed |= drawTruncatedPrismEditor(scene.truncatedPrisms[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup(); }
             ImGui::PopID(); ImGui::PopID();
             if (remove) { scene.truncatedPrisms.erase(scene.truncatedPrisms.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Rounded boxes")) {
+        for (size_t i = 0; i < scene.roundedBoxes.size();) {
+            ImGui::PushID("RoundedBox"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Rounded box " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) { changed |= drawRoundedBoxEditor(scene.roundedBoxes[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup(); }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.roundedBoxes.erase(scene.roundedBoxes.begin() + i); changed = true; } else ++i;
         }
     }
 

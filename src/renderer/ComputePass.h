@@ -31,6 +31,7 @@ private:
         UHyperbolicParaboloidCount, UHyperboloidCount, UEllipticParaboloidCount, UHyperboloidTwoSheetsCount,
         UPrismCount, UPyramidCount,
         UConeFrustumCount, UTruncatedPrismCount,
+        URoundedBoxCount,
         UBVHNodeCount, UEmitterCount, UUseBVH, UFrame, USampleCount,
         UMaxSampleLuminance, UCameraPosition, UCameraForward, UCameraRight,
         UCameraUp, UCameraScale, USkyColor, USkyHorizon, USkyIntensity, UMaxPathDepth,

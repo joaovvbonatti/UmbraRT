@@ -136,6 +136,7 @@ ComputePass::ComputePass() {
         "uHyperbolicParaboloidCount", "uHyperboloidCount", "uEllipticParaboloidCount", "uHyperboloidTwoSheetsCount",
         "uPrismCount", "uPyramidCount",
         "uConeFrustumCount", "uTruncatedPrismCount",
+        "uRoundedBoxCount",
         "uBVHNodeCount", "uEmitterCount", "uUseBVH", "uFrame", "uSampleCount",
         "uMaxSampleLuminance", "uCameraPosition", "uCameraForward", "uCameraRight",
         "uCameraUp", "uCameraScale", "uSkyColor", "uSkyHorizon", "uSkyIntensity",
@@ -278,6 +279,11 @@ void ComputePass::uploadScene(const Scene& scene) {
             glm::vec4(prism.height, static_cast<float>(prism.sides), prism.topRadius, 0),
             glm::vec4(prism.material.albedo, prism.material.emission),
             glm::vec4(prism.material.type, prism.material.roughness, prism.material.ior, 0.0f)});
+    }
+    for (const RoundedBox& box : scene.roundedBoxes) {
+        parametricShapes.push_back({glm::vec4(box.position, box.cornerRadius), glm::vec4(box.size, 0.0f),
+            glm::vec4(box.material.albedo, box.material.emission),
+            glm::vec4(box.material.type, box.material.roughness, box.material.ior, 0.0f)});
     }
 
     std::vector<GpuPlane> planes;
@@ -425,6 +431,7 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform1i(uniformLocations[UPyramidCount], static_cast<GLint>(scene.pyramids.size()));
     glUniform1i(uniformLocations[UConeFrustumCount], static_cast<GLint>(scene.coneFrustums.size()));
     glUniform1i(uniformLocations[UTruncatedPrismCount], static_cast<GLint>(scene.truncatedPrisms.size()));
+    glUniform1i(uniformLocations[URoundedBoxCount], static_cast<GLint>(scene.roundedBoxes.size()));
     glUniform1i(uniformLocations[UPlaneCount], static_cast<GLint>(scene.planes.size() + scene.disks.size() + scene.rectangles.size()));
     glUniform1i(uniformLocations[UTriangleCount], static_cast<GLint>(scene.triangles.size()));
     glUniform1i(uniformLocations[UBVHNodeCount], bvhNodeCount);

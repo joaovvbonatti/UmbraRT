@@ -337,6 +337,12 @@ Scene primitiveShowcase() {
     scene.truncatedPrisms.back().sides = 5;
     scene.truncatedPrisms.back().material = Material(Material::METAL, glm::vec3(0.18f, 0.58f, 0.76f), 0.14f, 0.0f, 1.5f);
 
+    scene.roundedBoxes.emplace_back();
+    scene.roundedBoxes.back().position = glm::vec3(0.0f, 0.9f, -16.5f);
+    scene.roundedBoxes.back().size = glm::vec3(1.6f, 1.6f, 1.6f);
+    scene.roundedBoxes.back().cornerRadius = 0.28f;
+    scene.roundedBoxes.back().material = Material(Material::DIFFUSE, glm::vec3(0.78f, 0.24f, 0.38f), 0.0f, 0.0f, 1.5f);
+
     Triangle triangle;
     triangle.v0 = glm::vec3(-4.0f, 0.03f, -3.4f);
     triangle.v1 = glm::vec3(-2.2f, 0.03f, -3.4f);

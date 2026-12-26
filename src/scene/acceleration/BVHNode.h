@@ -22,6 +22,7 @@ enum class PrimitiveType : uint32_t {
     Pyramid,
     ConeFrustum,
     TruncatedPrism,
+    RoundedBox,
     Triangle
 };
 
