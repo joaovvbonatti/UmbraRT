@@ -14,6 +14,8 @@ enum class PrimitiveType : uint32_t {
     Torus,
     Paraboloid,
     Ellipsoid,
+    HyperbolicParaboloid,
+    Hyperboloid,
     Triangle
 };
 

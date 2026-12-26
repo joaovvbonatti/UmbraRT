@@ -71,6 +71,8 @@ uniform int uCapsuleCount;
 uniform int uTorusCount;
 uniform int uParaboloidCount;
 uniform int uEllipsoidCount;
+uniform int uHyperbolicParaboloidCount;
+uniform int uHyperboloidCount;
 uniform int uPlaneCount;
 uniform int uTriangleCount;
 uniform int uBVHNodeCount;
@@ -502,6 +504,79 @@ bool intersectEllipsoid(Ray ray, Cylinder ellipsoid, out HitInfo result) {
     return true;
 }
 
+bool intersectHyperbolicParaboloid(Ray ray, Cylinder saddle, out HitInfo result) {
+    float rx=max(saddle.dimensions.x,0.001), rz=max(saddle.dimensions.y,0.001);
+    float height=max(saddle.dimensions.z,0.001);
+    vec3 o=ray.origin-saddle.positionRadius.xyz;
+    float a=height*(ray.direction.x*ray.direction.x/(rx*rx)-ray.direction.z*ray.direction.z/(rz*rz));
+    float b=2.0*height*(o.x*ray.direction.x/(rx*rx)-o.z*ray.direction.z/(rz*rz))-ray.direction.y;
+    float c=height*(o.x*o.x/(rx*rx)-o.z*o.z/(rz*rz))-o.y;
+    float roots[2]; int rootCount=0;
+    if(abs(a)<1e-8) {
+        if(abs(b)<1e-8) return false;
+        roots[0]=-c/b; rootCount=1;
+    } else {
+        float disc=b*b-4.0*a*c;
+        if(disc<0.0) return false;
+        roots[0]=(-b-sqrt(disc))/(2.0*a); roots[1]=(-b+sqrt(disc))/(2.0*a); rootCount=2;
+    }
+    float best=1e30; vec3 normal=vec3(0.0);
+    for(int i=0;i<rootCount;++i) {
+        float t=roots[i]; vec3 p=o+t*ray.direction;
+        if(t>EPSILON && t<best && abs(p.x)<=rx && abs(p.z)<=rz) {
+            best=t; normal=normalize(vec3(2.0*height*p.x/(rx*rx),-1.0,-2.0*height*p.z/(rz*rz)));
+        }
+    }
+    if(best==1e30) return false;
+    result.t=best; result.position=ray.origin+ray.direction*best; result.normal=normal;
+    result.albedo=saddle.albedoEmission.xyz; result.emission=saddle.albedoEmission.w;
+    result.materialType=int(saddle.materialProperties.x); result.roughness=saddle.materialProperties.y;
+    result.ior=saddle.materialProperties.z; result.emitterArea=0.0; result.hit=true;
+    return true;
+}
+
+bool intersectHyperboloid(Ray ray, Cylinder hyperboloid, out HitInfo result) {
+    float rx=max(hyperboloid.positionRadius.w,0.001);
+    float rz=max(hyperboloid.dimensions.x,0.001);
+    float vertical=max(hyperboloid.dimensions.y,0.001);
+    float halfHeight=max(hyperboloid.dimensions.z,0.0);
+    vec3 o=ray.origin-hyperboloid.positionRadius.xyz;
+    float ix=1.0/(rx*rx), iz=1.0/(rz*rz), iy=1.0/(vertical*vertical);
+    float a=ray.direction.x*ray.direction.x*ix+ray.direction.z*ray.direction.z*iz-ray.direction.y*ray.direction.y*iy;
+    float b=2.0*(o.x*ray.direction.x*ix+o.z*ray.direction.z*iz-o.y*ray.direction.y*iy);
+    float c=o.x*o.x*ix+o.z*o.z*iz-o.y*o.y*iy-1.0;
+    float roots[2]; int rootCount=0;
+    if(abs(a)<1e-8) {
+        if(abs(b)<1e-8) return false;
+        roots[0]=-c/b; rootCount=1;
+    } else {
+        float disc=b*b-4.0*a*c;
+        if(disc<0.0) return false;
+        roots[0]=(-b-sqrt(disc))/(2.0*a); roots[1]=(-b+sqrt(disc))/(2.0*a); rootCount=2;
+    }
+    float best=1e30; vec3 normal=vec3(0.0);
+    for(int i=0;i<rootCount;++i) {
+        float t=roots[i]; vec3 p=o+t*ray.direction;
+        if(t>EPSILON && t<best && abs(p.y)<=halfHeight) {
+            best=t; normal=normalize(vec3(2.0*p.x*ix,-2.0*p.y*iy,2.0*p.z*iz));
+        }
+    }
+    if(abs(ray.direction.y)>1e-8) for(int cap=0;cap<2;++cap) {
+        float y=cap==0?-halfHeight:halfHeight;
+        float t=(y-o.y)/ray.direction.y; vec3 p=o+t*ray.direction;
+        float capRhs=1.0+y*y*iy;
+        if(t>EPSILON && t<best && p.x*p.x*ix+p.z*p.z*iz<=capRhs) {
+            best=t; normal=vec3(0.0,cap==0?-1.0:1.0,0.0);
+        }
+    }
+    if(best==1e30) return false;
+    result.t=best; result.position=ray.origin+ray.direction*best; result.normal=normal;
+    result.albedo=hyperboloid.albedoEmission.xyz; result.emission=hyperboloid.albedoEmission.w;
+    result.materialType=int(hyperboloid.materialProperties.x); result.roughness=hyperboloid.materialProperties.y;
+    result.ior=hyperboloid.materialProperties.z; result.emitterArea=0.0; result.hit=true;
+    return true;
+}
+
 bool intersectBox(Ray ray, Box box, out HitInfo result) {
     vec3 origin = ray.origin;
     vec3 direction = ray.direction;
@@ -697,6 +772,10 @@ void traceLinearPrimitives(Ray ray, inout HitInfo closestHit) {
         if (intersectParaboloid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + i], candidate) && candidate.t < closestHit.t) closestHit = candidate;
     for (int i = 0; i < uEllipsoidCount; ++i)
         if (intersectEllipsoid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + i], candidate) && candidate.t < closestHit.t) closestHit = candidate;
+    for (int i = 0; i < uHyperbolicParaboloidCount; ++i)
+        if (intersectHyperbolicParaboloid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + i], candidate) && candidate.t < closestHit.t) closestHit = candidate;
+    for (int i = 0; i < uHyperboloidCount; ++i)
+        if (intersectHyperboloid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + i], candidate) && candidate.t < closestHit.t) closestHit = candidate;
     for (int i = 0; i < uTriangleCount; ++i) {
         if (intersectTriangle(ray, triangles[i], candidate) && candidate.t < closestHit.t)
             closestHit = candidate;
@@ -745,7 +824,11 @@ void traceBVH(Ray ray, inout HitInfo closestHit) {
                     hit = intersectParaboloid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + primitiveIndex], candidate);
                 else if (primitive.x == 7 && primitiveIndex >= 0 && primitiveIndex < uEllipsoidCount)
                     hit = intersectEllipsoid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + primitiveIndex], candidate);
-                else if (primitive.x == 8 && primitiveIndex >= 0 && primitiveIndex < uTriangleCount)
+                else if (primitive.x == 8 && primitiveIndex >= 0 && primitiveIndex < uHyperbolicParaboloidCount)
+                    hit = intersectHyperbolicParaboloid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + primitiveIndex], candidate);
+                else if (primitive.x == 9 && primitiveIndex >= 0 && primitiveIndex < uHyperboloidCount)
+                    hit = intersectHyperboloid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + primitiveIndex], candidate);
+                else if (primitive.x == 10 && primitiveIndex >= 0 && primitiveIndex < uTriangleCount)
                     hit = intersectTriangle(ray, triangles[primitiveIndex], candidate);
                 if (hit && candidate.t < closestHit.t)
                     closestHit = candidate;
@@ -913,6 +996,10 @@ bool traceOccluded(Ray ray, float maxDistance) {
             if (intersectParaboloid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + i], cylinderHit) && cylinderHit.t < maxDistance) return true;
         for (int i = 0; i < uEllipsoidCount; ++i)
             if (intersectEllipsoid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + i], cylinderHit) && cylinderHit.t < maxDistance) return true;
+        for (int i = 0; i < uHyperbolicParaboloidCount; ++i)
+            if (intersectHyperbolicParaboloid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + i], cylinderHit) && cylinderHit.t < maxDistance) return true;
+        for (int i = 0; i < uHyperboloidCount; ++i)
+            if (intersectHyperboloid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + i], cylinderHit) && cylinderHit.t < maxDistance) return true;
         for (int i = 0; i < uTriangleCount; ++i)
             if (occludesTriangle(ray, triangles[i], maxDistance))
                 return true;
@@ -955,7 +1042,11 @@ bool traceOccluded(Ray ray, float maxDistance) {
                     HitInfo primitiveHit; hit = intersectParaboloid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + index], primitiveHit) && primitiveHit.t < maxDistance;
                 } else if (primitive.x == 7 && index >= 0 && index < uEllipsoidCount) {
                     HitInfo primitiveHit; hit = intersectEllipsoid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + index], primitiveHit) && primitiveHit.t < maxDistance;
-                } else if (primitive.x == 8 && index >= 0 && index < uTriangleCount)
+                } else if (primitive.x == 8 && index >= 0 && index < uHyperbolicParaboloidCount) {
+                    HitInfo primitiveHit; hit = intersectHyperbolicParaboloid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + index], primitiveHit) && primitiveHit.t < maxDistance;
+                } else if (primitive.x == 9 && index >= 0 && index < uHyperboloidCount) {
+                    HitInfo primitiveHit; hit = intersectHyperboloid(ray, shapes[uCylinderCount + uConeCount + uCapsuleCount + uTorusCount + uParaboloidCount + uEllipsoidCount + uHyperbolicParaboloidCount + index], primitiveHit) && primitiveHit.t < maxDistance;
+                } else if (primitive.x == 10 && index >= 0 && index < uTriangleCount)
                     hit = occludesTriangle(ray, triangles[index], maxDistance);
                 if (hit)
                     return true;

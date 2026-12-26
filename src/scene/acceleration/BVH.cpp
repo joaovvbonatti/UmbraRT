@@ -51,6 +51,14 @@ void BVH::build(const Scene& scene) {
         primitivesRefs.push_back({PrimitiveType::Ellipsoid, i});
         primitiveBounds.push_back(scene.ellipsoids[i].getAABB());
     }
+    for (uint32_t i = 0; i < scene.hyperbolicParaboloids.size(); ++i) {
+        primitivesRefs.push_back({PrimitiveType::HyperbolicParaboloid, i});
+        primitiveBounds.push_back(scene.hyperbolicParaboloids[i].getAABB());
+    }
+    for (uint32_t i = 0; i < scene.hyperboloids.size(); ++i) {
+        primitivesRefs.push_back({PrimitiveType::Hyperboloid, i});
+        primitiveBounds.push_back(scene.hyperboloids[i].getAABB());
+    }
     for (uint32_t i = 0; i < scene.triangles.size(); ++i) {
         primitivesRefs.push_back({PrimitiveType::Triangle, i});
         primitiveBounds.push_back(scene.triangles[i].getAABB());

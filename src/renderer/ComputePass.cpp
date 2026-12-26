@@ -132,6 +132,7 @@ ComputePass::ComputePass() {
     static constexpr const char* uniformNames[UniformCount] = {
         "uResolution", "uSphereCount", "uBoxCount", "uCylinderCount", "uConeCount", "uCapsuleCount", "uTorusCount",
         "uParaboloidCount", "uEllipsoidCount", "uPlaneCount", "uTriangleCount",
+        "uHyperbolicParaboloidCount", "uHyperboloidCount",
         "uBVHNodeCount", "uEmitterCount", "uUseBVH", "uFrame", "uSampleCount",
         "uMaxSampleLuminance", "uCameraPosition", "uCameraForward", "uCameraRight",
         "uCameraUp", "uCameraScale", "uSkyColor", "uSkyHorizon", "uSkyIntensity",
@@ -229,6 +230,18 @@ void ComputePass::uploadScene(const Scene& scene) {
         parametricShapes.push_back({glm::vec4(ellipsoid.position, 0.0f), glm::vec4(ellipsoid.radii, 0.0f),
             glm::vec4(ellipsoid.material.albedo, ellipsoid.material.emission),
             glm::vec4(ellipsoid.material.type, ellipsoid.material.roughness, ellipsoid.material.ior, 0.0f)});
+    }
+    for (const HyperbolicParaboloid& saddle : scene.hyperbolicParaboloids) {
+        parametricShapes.push_back({glm::vec4(saddle.position, 0.0f),
+            glm::vec4(saddle.footprint.x, saddle.footprint.y, saddle.height, 0.0f),
+            glm::vec4(saddle.material.albedo, saddle.material.emission),
+            glm::vec4(saddle.material.type, saddle.material.roughness, saddle.material.ior, 0.0f)});
+    }
+    for (const Hyperboloid& hyperboloid : scene.hyperboloids) {
+        parametricShapes.push_back({glm::vec4(hyperboloid.position, hyperboloid.radii.x),
+            glm::vec4(hyperboloid.radii.y, hyperboloid.verticalRadius, hyperboloid.halfHeight, 0.0f),
+            glm::vec4(hyperboloid.material.albedo, hyperboloid.material.emission),
+            glm::vec4(hyperboloid.material.type, hyperboloid.material.roughness, hyperboloid.material.ior, 0.0f)});
     }
 
     std::vector<GpuPlane> planes;
@@ -356,6 +369,8 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform1i(uniformLocations[UTorusCount], static_cast<GLint>(scene.tori.size()));
     glUniform1i(uniformLocations[UParaboloidCount], static_cast<GLint>(scene.paraboloids.size()));
     glUniform1i(uniformLocations[UEllipsoidCount], static_cast<GLint>(scene.ellipsoids.size()));
+    glUniform1i(uniformLocations[UHyperbolicParaboloidCount], static_cast<GLint>(scene.hyperbolicParaboloids.size()));
+    glUniform1i(uniformLocations[UHyperboloidCount], static_cast<GLint>(scene.hyperboloids.size()));
     glUniform1i(uniformLocations[UPlaneCount], static_cast<GLint>(scene.planes.size()));
     glUniform1i(uniformLocations[UTriangleCount], static_cast<GLint>(scene.triangles.size()));
     glUniform1i(uniformLocations[UBVHNodeCount], bvhNodeCount);

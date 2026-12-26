@@ -132,6 +132,23 @@ bool drawEllipsoidEditor(Ellipsoid& ellipsoid) {
     return changed;
 }
 
+bool drawHyperbolicParaboloidEditor(HyperbolicParaboloid& surface) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(surface.position), 0.1f);
+    changed |= ImGui::DragFloat2("Footprint X/Z", glm::value_ptr(surface.footprint), 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Saddle height", &surface.height, 0.01f, 0.001f, FLT_MAX);
+    changed |= drawMaterialEditor(surface.material);
+    return changed;
+}
+
+bool drawHyperboloidEditor(Hyperboloid& surface) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(surface.position), 0.1f);
+    changed |= ImGui::DragFloat2("Waist radii X/Z", glm::value_ptr(surface.radii), 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Vertical radius", &surface.verticalRadius, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Half height", &surface.halfHeight, 0.01f, 0.001f, FLT_MAX);
+    changed |= drawMaterialEditor(surface.material);
+    return changed;
+}
+
 bool drawMaterialEditor(Material& material) {
     bool changed = ImGui::ColorEdit3("Albedo", glm::value_ptr(material.albedo));
     changed |= ImGui::DragFloat("Emission", &material.emission, 0.1f, 0.0f, FLT_MAX);
@@ -212,6 +229,20 @@ bool SceneEditorPanel::draw(Scene& scene) {
             ellipsoid.position = glm::vec3(0, 1, 0);
             ellipsoid.material = Material(Material::DIFFUSE, glm::vec3(0.25f, 0.62f, 0.85f), 0.0f, 0.0f, 1.5f);
             scene.ellipsoids.push_back(ellipsoid);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Hyperbolic paraboloid")) {
+            HyperbolicParaboloid surface;
+            surface.position = glm::vec3(0, 1, 0);
+            surface.material = Material(Material::METAL, glm::vec3(0.75f, 0.32f, 0.15f), 0.18f, 0.0f, 1.5f);
+            scene.hyperbolicParaboloids.push_back(surface);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Hyperboloid")) {
+            Hyperboloid surface;
+            surface.position = glm::vec3(0, 1, 0);
+            surface.material = Material(Material::METAL, glm::vec3(0.25f, 0.72f, 0.48f), 0.18f, 0.0f, 1.5f);
+            scene.hyperboloids.push_back(surface);
             changed = true;
         }
 
@@ -377,6 +408,30 @@ bool SceneEditorPanel::draw(Scene& scene) {
             }
             ImGui::PopID(); ImGui::PopID();
             if (remove) { scene.ellipsoids.erase(scene.ellipsoids.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Hyperbolic paraboloids")) {
+        for (size_t i = 0; i < scene.hyperbolicParaboloids.size();) {
+            ImGui::PushID("HyperbolicParaboloid"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Hyperbolic paraboloid " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawHyperbolicParaboloidEditor(scene.hyperbolicParaboloids[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup();
+            }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.hyperbolicParaboloids.erase(scene.hyperbolicParaboloids.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Hyperboloids")) {
+        for (size_t i = 0; i < scene.hyperboloids.size();) {
+            ImGui::PushID("Hyperboloid"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Hyperboloid " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawHyperboloidEditor(scene.hyperboloids[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup();
+            }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.hyperboloids.erase(scene.hyperboloids.begin() + i); changed = true; } else ++i;
         }
     }
 
