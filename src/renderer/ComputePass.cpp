@@ -135,6 +135,7 @@ ComputePass::ComputePass() {
         "uParaboloidCount", "uEllipsoidCount", "uPlaneCount", "uTriangleCount",
         "uHyperbolicParaboloidCount", "uHyperboloidCount", "uEllipticParaboloidCount", "uHyperboloidTwoSheetsCount",
         "uPrismCount", "uPyramidCount",
+        "uConeFrustumCount", "uTruncatedPrismCount",
         "uBVHNodeCount", "uEmitterCount", "uUseBVH", "uFrame", "uSampleCount",
         "uMaxSampleLuminance", "uCameraPosition", "uCameraForward", "uCameraRight",
         "uCameraUp", "uCameraScale", "uSkyColor", "uSkyHorizon", "uSkyIntensity",
@@ -258,7 +259,7 @@ void ComputePass::uploadScene(const Scene& scene) {
             glm::vec4(hyperboloid.material.type, hyperboloid.material.roughness, hyperboloid.material.ior, 0.0f)});
     }
     for (const Prism& prism : scene.prisms) {
-        parametricShapes.push_back({glm::vec4(prism.position, prism.radius), glm::vec4(prism.height, static_cast<float>(prism.sides), 0, 0),
+        parametricShapes.push_back({glm::vec4(prism.position, prism.radius), glm::vec4(prism.height, static_cast<float>(prism.sides), prism.radius, 0),
             glm::vec4(prism.material.albedo, prism.material.emission),
             glm::vec4(prism.material.type, prism.material.roughness, prism.material.ior, 0.0f)});
     }
@@ -266,6 +267,17 @@ void ComputePass::uploadScene(const Scene& scene) {
         parametricShapes.push_back({glm::vec4(pyramid.position, pyramid.radius), glm::vec4(pyramid.height, static_cast<float>(pyramid.sides), 0, 0),
             glm::vec4(pyramid.material.albedo, pyramid.material.emission),
             glm::vec4(pyramid.material.type, pyramid.material.roughness, pyramid.material.ior, 0.0f)});
+    }
+    for (const ConeFrustum& frustum : scene.coneFrustums) {
+        parametricShapes.push_back({glm::vec4(frustum.position, frustum.bottomRadius), glm::vec4(frustum.height, frustum.topRadius, 0, 0),
+            glm::vec4(frustum.material.albedo, frustum.material.emission),
+            glm::vec4(frustum.material.type, frustum.material.roughness, frustum.material.ior, 0.0f)});
+    }
+    for (const TruncatedPrism& prism : scene.truncatedPrisms) {
+        parametricShapes.push_back({glm::vec4(prism.position, prism.bottomRadius),
+            glm::vec4(prism.height, static_cast<float>(prism.sides), prism.topRadius, 0),
+            glm::vec4(prism.material.albedo, prism.material.emission),
+            glm::vec4(prism.material.type, prism.material.roughness, prism.material.ior, 0.0f)});
     }
 
     std::vector<GpuPlane> planes;
@@ -411,6 +423,8 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform1i(uniformLocations[UHyperboloidTwoSheetsCount], static_cast<GLint>(scene.hyperboloidsTwoSheets.size()));
     glUniform1i(uniformLocations[UPrismCount], static_cast<GLint>(scene.prisms.size()));
     glUniform1i(uniformLocations[UPyramidCount], static_cast<GLint>(scene.pyramids.size()));
+    glUniform1i(uniformLocations[UConeFrustumCount], static_cast<GLint>(scene.coneFrustums.size()));
+    glUniform1i(uniformLocations[UTruncatedPrismCount], static_cast<GLint>(scene.truncatedPrisms.size()));
     glUniform1i(uniformLocations[UPlaneCount], static_cast<GLint>(scene.planes.size() + scene.disks.size() + scene.rectangles.size()));
     glUniform1i(uniformLocations[UTriangleCount], static_cast<GLint>(scene.triangles.size()));
     glUniform1i(uniformLocations[UBVHNodeCount], bvhNodeCount);

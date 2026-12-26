@@ -17,6 +17,8 @@
 #include "scene/primitives/Rectangle.h"
 #include "scene/primitives/Prism.h"
 #include "scene/primitives/Pyramid.h"
+#include "scene/primitives/ConeFrustum.h"
+#include "scene/primitives/TruncatedPrism.h"
 #include "scene/primitives/Plane.h"
 #include "scene/primitives/Sphere.h"
 #include "scene/model/Model.h"
@@ -42,6 +44,8 @@ public:
     std::vector<Rectangle> rectangles;
     std::vector<Prism> prisms;
     std::vector<Pyramid> pyramids;
+    std::vector<ConeFrustum> coneFrustums;
+    std::vector<TruncatedPrism> truncatedPrisms;
     std::vector<Plane> planes;
     std::vector<Model> models;
     std::vector<Triangle> triangles;

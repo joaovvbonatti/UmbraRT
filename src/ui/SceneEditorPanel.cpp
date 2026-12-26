@@ -200,6 +200,25 @@ bool drawPyramidEditor(Pyramid& pyramid) {
     return changed;
 }
 
+bool drawConeFrustumEditor(ConeFrustum& frustum) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(frustum.position), 0.1f);
+    changed |= ImGui::DragFloat("Bottom radius", &frustum.bottomRadius, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Top radius", &frustum.topRadius, 0.01f, 0.0f, FLT_MAX);
+    changed |= ImGui::DragFloat("Height", &frustum.height, 0.01f, 0.001f, FLT_MAX);
+    changed |= drawMaterialEditor(frustum.material);
+    return changed;
+}
+
+bool drawTruncatedPrismEditor(TruncatedPrism& prism) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(prism.position), 0.1f);
+    changed |= ImGui::DragFloat("Bottom radius", &prism.bottomRadius, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::DragFloat("Top radius", &prism.topRadius, 0.01f, 0.0f, FLT_MAX);
+    changed |= ImGui::DragFloat("Height", &prism.height, 0.01f, 0.001f, FLT_MAX);
+    changed |= ImGui::SliderInt("Sides", &prism.sides, 3, 16);
+    changed |= drawMaterialEditor(prism.material);
+    return changed;
+}
+
 bool drawMaterialEditor(Material& material) {
     bool changed = ImGui::ColorEdit3("Albedo", glm::value_ptr(material.albedo));
     changed |= ImGui::DragFloat("Emission", &material.emission, 0.1f, 0.0f, FLT_MAX);
@@ -336,6 +355,20 @@ bool SceneEditorPanel::draw(Scene& scene) {
             pyramid.position = glm::vec3(0, 1, 0);
             pyramid.material = Material(Material::DIFFUSE, glm::vec3(0.72f, 0.32f, 0.18f), 0.0f, 0.0f, 1.5f);
             scene.pyramids.push_back(pyramid);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Cone frustum")) {
+            ConeFrustum frustum;
+            frustum.position = glm::vec3(0, 1, 0);
+            frustum.material = Material(Material::DIFFUSE, glm::vec3(0.78f, 0.46f, 0.18f), 0.0f, 0.0f, 1.5f);
+            scene.coneFrustums.push_back(frustum);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Truncated prism")) {
+            TruncatedPrism prism;
+            prism.position = glm::vec3(0, 1, 0);
+            prism.material = Material(Material::DIFFUSE, glm::vec3(0.20f, 0.64f, 0.72f), 0.0f, 0.0f, 1.5f);
+            scene.truncatedPrisms.push_back(prism);
             changed = true;
         }
 
@@ -593,6 +626,26 @@ bool SceneEditorPanel::draw(Scene& scene) {
             if (ImGui::BeginPopup("EditObject")) { changed |= drawPyramidEditor(scene.pyramids[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup(); }
             ImGui::PopID(); ImGui::PopID();
             if (remove) { scene.pyramids.erase(scene.pyramids.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Cone frustums")) {
+        for (size_t i = 0; i < scene.coneFrustums.size();) {
+            ImGui::PushID("ConeFrustum"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Cone frustum " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) { changed |= drawConeFrustumEditor(scene.coneFrustums[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup(); }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.coneFrustums.erase(scene.coneFrustums.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Truncated prisms")) {
+        for (size_t i = 0; i < scene.truncatedPrisms.size();) {
+            ImGui::PushID("TruncatedPrism"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Truncated prism " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) { changed |= drawTruncatedPrismEditor(scene.truncatedPrisms[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup(); }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.truncatedPrisms.erase(scene.truncatedPrisms.begin() + i); changed = true; } else ++i;
         }
     }
 

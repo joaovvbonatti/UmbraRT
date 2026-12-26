@@ -20,6 +20,8 @@ enum class PrimitiveType : uint32_t {
     HyperboloidTwoSheets,
     Prism,
     Pyramid,
+    ConeFrustum,
+    TruncatedPrism,
     Triangle
 };
 
