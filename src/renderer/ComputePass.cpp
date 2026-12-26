@@ -66,6 +66,7 @@ struct GpuPlane {
     glm::vec4 materialProperties;
     glm::vec4 checkerAlbedoEmission;
     glm::vec4 checkerMaterialProperties;
+    glm::vec4 shapeProperties; // 0 plane, 1 disk, 2 rectangle; dimensions in y/z
 };
 
 struct GpuTriangle {
@@ -257,14 +258,26 @@ void ComputePass::uploadScene(const Scene& scene) {
     }
 
     std::vector<GpuPlane> planes;
-    planes.reserve(scene.planes.size());
+    planes.reserve(scene.planes.size() + scene.disks.size() + scene.rectangles.size());
     for (const Plane& plane : scene.planes) {
         planes.push_back({glm::vec4(plane.point, 0.0f), glm::vec4(plane.normal, 0.0f),
             glm::vec4(plane.material.albedo, plane.material.emission),
             glm::vec4(plane.material.type, plane.material.roughness, plane.material.ior, 0.0f),
             glm::vec4(plane.checkerMaterial.albedo, plane.checkerMaterial.emission),
             glm::vec4(plane.checkerMaterial.type, plane.checkerMaterial.roughness, plane.checkerMaterial.ior,
-                      plane.checkerEnabled ? plane.checkerScale : 0.0f)});
+                      plane.checkerEnabled ? plane.checkerScale : 0.0f), glm::vec4(0.0f)});
+    }
+    for (const Disk& disk : scene.disks) {
+        planes.push_back({glm::vec4(disk.position, 0.0f), glm::vec4(disk.normal, 0.0f),
+            glm::vec4(disk.material.albedo, disk.material.emission),
+            glm::vec4(disk.material.type, disk.material.roughness, disk.material.ior, 0.0f),
+            glm::vec4(1.0f), glm::vec4(0.0f), glm::vec4(1.0f, disk.radius, 0.0f, 0.0f)});
+    }
+    for (const Rectangle& rectangle : scene.rectangles) {
+        planes.push_back({glm::vec4(rectangle.position, 0.0f), glm::vec4(rectangle.normal, 0.0f),
+            glm::vec4(rectangle.material.albedo, rectangle.material.emission),
+            glm::vec4(rectangle.material.type, rectangle.material.roughness, rectangle.material.ior, 0.0f),
+            glm::vec4(1.0f), glm::vec4(0.0f), glm::vec4(2.0f, rectangle.halfSize, 0.0f)});
     }
 
     std::vector<GpuTriangle> triangles;
@@ -385,7 +398,7 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glUniform1i(uniformLocations[UHyperboloidCount], static_cast<GLint>(scene.hyperboloids.size()));
     glUniform1i(uniformLocations[UEllipticParaboloidCount], static_cast<GLint>(scene.ellipticParaboloids.size()));
     glUniform1i(uniformLocations[UHyperboloidTwoSheetsCount], static_cast<GLint>(scene.hyperboloidsTwoSheets.size()));
-    glUniform1i(uniformLocations[UPlaneCount], static_cast<GLint>(scene.planes.size()));
+    glUniform1i(uniformLocations[UPlaneCount], static_cast<GLint>(scene.planes.size() + scene.disks.size() + scene.rectangles.size()));
     glUniform1i(uniformLocations[UTriangleCount], static_cast<GLint>(scene.triangles.size()));
     glUniform1i(uniformLocations[UBVHNodeCount], bvhNodeCount);
     glUniform1i(uniformLocations[UEmitterCount], emitterCount);

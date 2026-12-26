@@ -296,6 +296,18 @@ Scene primitiveShowcase() {
     scene.hyperboloidsTwoSheets.back().halfHeight = 1.45f;
     scene.hyperboloidsTwoSheets.back().material = Material(Material::METAL, glm::vec3(0.66f, 0.28f, 0.72f), 0.15f, 0.0f, 1.5f);
 
+    scene.disks.emplace_back();
+    scene.disks.back().position = glm::vec3(-5.0f, 3.7f, -6.2f);
+    scene.disks.back().normal = glm::vec3(0.0f, 0.0f, 1.0f);
+    scene.disks.back().radius = 0.8f;
+    scene.disks.back().material = Material(Material::METAL, glm::vec3(0.78f, 0.20f, 0.14f), 0.15f, 0.0f, 1.5f);
+
+    scene.rectangles.emplace_back();
+    scene.rectangles.back().position = glm::vec3(5.0f, 3.7f, -6.2f);
+    scene.rectangles.back().normal = glm::vec3(0.0f, 0.0f, 1.0f);
+    scene.rectangles.back().halfSize = glm::vec2(0.95f, 0.65f);
+    scene.rectangles.back().material = Material(Material::METAL, glm::vec3(0.16f, 0.42f, 0.82f), 0.12f, 0.0f, 1.5f);
+
     Triangle triangle;
     triangle.v0 = glm::vec3(-4.0f, 0.03f, -3.4f);
     triangle.v1 = glm::vec3(-2.2f, 0.03f, -3.4f);

@@ -166,6 +166,22 @@ bool drawTwoSheetHyperboloidEditor(HyperboloidTwoSheets& surface) {
     return changed;
 }
 
+bool drawDiskEditor(Disk& disk) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(disk.position), 0.1f);
+    changed |= ImGui::DragFloat3("Normal", glm::value_ptr(disk.normal), 0.01f);
+    changed |= ImGui::DragFloat("Radius", &disk.radius, 0.01f, 0.001f, FLT_MAX);
+    changed |= drawMaterialEditor(disk.material);
+    return changed;
+}
+
+bool drawRectangleEditor(Rectangle& rectangle) {
+    bool changed = ImGui::DragFloat3("Position", glm::value_ptr(rectangle.position), 0.1f);
+    changed |= ImGui::DragFloat3("Normal", glm::value_ptr(rectangle.normal), 0.01f);
+    changed |= ImGui::DragFloat2("Half size", glm::value_ptr(rectangle.halfSize), 0.01f, 0.001f, FLT_MAX);
+    changed |= drawMaterialEditor(rectangle.material);
+    return changed;
+}
+
 bool drawMaterialEditor(Material& material) {
     bool changed = ImGui::ColorEdit3("Albedo", glm::value_ptr(material.albedo));
     changed |= ImGui::DragFloat("Emission", &material.emission, 0.1f, 0.0f, FLT_MAX);
@@ -274,6 +290,20 @@ bool SceneEditorPanel::draw(Scene& scene) {
             surface.position = glm::vec3(0, 1, 0);
             surface.material = Material(Material::METAL, glm::vec3(0.66f, 0.28f, 0.72f), 0.16f, 0.0f, 1.5f);
             scene.hyperboloidsTwoSheets.push_back(surface);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Disk")) {
+            Disk disk;
+            disk.position = glm::vec3(0, 1, 0);
+            disk.material = Material(Material::DIFFUSE, glm::vec3(0.72f), 0.0f, 0.0f, 1.5f);
+            scene.disks.push_back(disk);
+            changed = true;
+        }
+        if (ImGui::MenuItem("Rectangle")) {
+            Rectangle rectangle;
+            rectangle.position = glm::vec3(0, 1, 0);
+            rectangle.material = Material(Material::DIFFUSE, glm::vec3(0.72f), 0.0f, 0.0f, 1.5f);
+            scene.rectangles.push_back(rectangle);
             changed = true;
         }
 
@@ -487,6 +517,30 @@ bool SceneEditorPanel::draw(Scene& scene) {
             }
             ImGui::PopID(); ImGui::PopID();
             if (remove) { scene.hyperboloidsTwoSheets.erase(scene.hyperboloidsTwoSheets.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Disks")) {
+        for (size_t i = 0; i < scene.disks.size();) {
+            ImGui::PushID("Disk"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Disk " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawDiskEditor(scene.disks[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup();
+            }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.disks.erase(scene.disks.begin() + i); changed = true; } else ++i;
+        }
+    }
+    if (ImGui::CollapsingHeader("Rectangles")) {
+        for (size_t i = 0; i < scene.rectangles.size();) {
+            ImGui::PushID("Rectangle"); ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(("Rectangle " + std::to_string(i)).c_str())) ImGui::OpenPopup("EditObject");
+            bool remove = false;
+            if (ImGui::BeginPopup("EditObject")) {
+                changed |= drawRectangleEditor(scene.rectangles[i]); remove = ImGui::Button("Remove"); ImGui::EndPopup();
+            }
+            ImGui::PopID(); ImGui::PopID();
+            if (remove) { scene.rectangles.erase(scene.rectangles.begin() + i); changed = true; } else ++i;
         }
     }
 

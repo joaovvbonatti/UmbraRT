@@ -32,6 +32,7 @@ struct Plane {
     vec4 materialProperties;
     vec4 checkerAlbedoEmission;
     vec4 checkerMaterialProperties;
+    vec4 shapeProperties;
 };
 
 struct Triangle {
@@ -265,13 +266,20 @@ bool intersectPlane(Ray ray, Plane plane, out HitInfo result) {
     result.t = t;
     result.position = origin + direction * t;
     result.normal = normalize(plane.normal.xyz);
+    int shapeType = int(plane.shapeProperties.x);
+    vec3 n = result.normal;
+    vec3 tangent = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0)));
+    vec3 bitangent = cross(n, tangent);
+    vec3 relative = result.position - plane.point.xyz;
+    float localX = dot(relative, tangent);
+    float localY = dot(relative, bitangent);
+    if (shapeType == 1 && localX*localX + localY*localY > plane.shapeProperties.y*plane.shapeProperties.y)
+        return false;
+    if (shapeType == 2 && (abs(localX) > plane.shapeProperties.y || abs(localY) > plane.shapeProperties.z))
+        return false;
     bool useChecker = false;
     float checkerScale = plane.checkerMaterialProperties.w;
-    if (checkerScale > 0.0) {
-        vec3 n = normalize(plane.normal.xyz);
-        vec3 tangent = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0)));
-        vec3 bitangent = cross(n, tangent);
-        vec3 relative = result.position - plane.point.xyz;
+    if (checkerScale > 0.0 && shapeType == 0) {
         ivec2 cell = ivec2(floor(dot(relative, tangent) / checkerScale),
                            floor(dot(relative, bitangent) / checkerScale));
         useChecker = ((cell.x + cell.y) & 1) != 0;
@@ -1043,12 +1051,9 @@ LightSample sampleEmissiveObject(int sampleIndex, inout Sampler sampler) {
 }
 
 bool traceOccluded(Ray ray, float maxDistance) {
+    HitInfo planeHit;
     for (int i = 0; i < uPlaneCount; ++i) {
-        float denominator = dot(ray.direction, planes[i].normal.xyz);
-        if (abs(denominator) < 0.0001)
-            continue;
-        float t = dot(planes[i].point.xyz - ray.origin, planes[i].normal.xyz) / denominator;
-        if (t > EPSILON && t < maxDistance)
+        if (intersectPlane(ray, planes[i], planeHit) && planeHit.t < maxDistance)
             return true;
     }
 
