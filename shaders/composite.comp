@@ -1,0 +1,44 @@
+#version 430 core
+
+layout(local_size_x = 16, local_size_y = 16) in;
+layout(rgba32f, binding = 0) readonly uniform image2D uHdrImage;
+layout(rgba16f, binding = 1) readonly uniform image2D uBloomImage;
+layout(rgba8, binding = 2) writeonly uniform image2D uDisplayImage;
+
+uniform float uBloomStrength;
+uniform int uUseBloom;
+
+vec3 loadClamped(ivec2 pixel) {
+    pixel = clamp(pixel, ivec2(0), imageSize(uBloomImage) - 1);
+    return imageLoad(uBloomImage, pixel).rgb;
+}
+
+vec3 sampleBilinear(ivec2 destPixel) {
+    vec2 sourceSize = vec2(imageSize(uBloomImage));
+    vec2 destSize = vec2(imageSize(uDisplayImage));
+    vec2 coord = (vec2(destPixel) + 0.5) * (sourceSize / destSize) - 0.5;
+    ivec2 base = ivec2(floor(coord));
+    vec2 fraction = coord - vec2(base);
+    vec3 top = mix(loadClamped(base), loadClamped(base + ivec2(1, 0)), fraction.x);
+    vec3 bottom = mix(loadClamped(base + ivec2(0, 1)), loadClamped(base + ivec2(1, 1)), fraction.x);
+    return mix(top, bottom, fraction.y);
+}
+
+vec3 linearToSrgb(vec3 color) {
+    vec3 low = color * 12.92;
+    vec3 high = 1.055 * pow(color, vec3(1.0 / 2.4)) - 0.055;
+    return mix(high, low, lessThanEqual(color, vec3(0.0031308)));
+}
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, imageSize(uDisplayImage))))
+        return;
+
+    vec3 color = imageLoad(uHdrImage, pixel).rgb;
+    if (uUseBloom != 0)
+        color += sampleBilinear(pixel) * uBloomStrength;
+
+    vec3 toneMapped = color / (vec3(1.0) + color);
+    imageStore(uDisplayImage, pixel, vec4(linearToSrgb(toneMapped), 1.0));
+}

@@ -1,0 +1,30 @@
+#version 430 core
+
+layout(local_size_x = 16, local_size_y = 16) in;
+layout(rgba16f, binding = 0) readonly uniform image2D uSource;
+layout(rgba16f, binding = 1) writeonly uniform image2D uDest;
+
+uniform ivec2 uDirection;
+uniform float uRadius;
+
+vec3 loadClamped(ivec2 pixel) {
+    ivec2 size = imageSize(uSource);
+    pixel = clamp(pixel, ivec2(0), size - 1);
+    return imageLoad(uSource, pixel).rgb;
+}
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, imageSize(uDest))))
+        return;
+
+    // 9-tap Gaussian (offsets 0..4 scaled by uRadius), separable: one
+    // invocation of this shader does a single horizontal or vertical pass.
+    const float weights[5] = float[5](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+    vec3 color = loadClamped(pixel) * weights[0];
+    for (int i = 1; i < 5; ++i) {
+        ivec2 offset = uDirection * int(round(float(i) * uRadius));
+        color += (loadClamped(pixel + offset) + loadClamped(pixel - offset)) * weights[i];
+    }
+    imageStore(uDest, pixel, vec4(color, 1.0));
+}

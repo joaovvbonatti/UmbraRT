@@ -1,5 +1,6 @@
 #pragma once
 
+#include "renderer/ShaderProgram.h"
 #include "glad/gl.h"
 #include "scene/acceleration/BVH.h"
 #include "scene/Scene.h"
@@ -23,6 +24,8 @@ public:
     int getMaxPathDepth() const { return maxPathDepth; }
     const BVHNode* getBVHRoot() const { return bvh.getRoot(); }
     int getBVHMaxDepth() const { return bvh.getMaxDepth(); }
+    int getWidth() const { return width; }
+    int getHeight() const { return height; }
 
 private:
     // SSBO bindings in the shader, in upload order.
@@ -47,10 +50,9 @@ private:
     void resize(int width, int height);
     void uploadScene(const Scene& scene);
 
-    GLuint program = 0;
+    ShaderProgram program;
     GLint uniformLocations[UniformCount]{};
     GLuint accumulationTextures[2]{};
-    GLuint displayTexture = 0;
     GLuint sceneBuffers[BufferCount]{};
     BVH bvh;
     int bvhNodeCount = 0;

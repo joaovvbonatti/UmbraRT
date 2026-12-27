@@ -1,0 +1,35 @@
+#version 430 core
+
+layout(local_size_x = 16, local_size_y = 16) in;
+layout(rgba16f, binding = 0) readonly uniform image2D uSource;
+layout(rgba16f, binding = 1) uniform image2D uDest;
+
+uniform float uInitialize;
+
+vec3 loadClamped(ivec2 pixel) {
+    ivec2 size = imageSize(uSource);
+    pixel = clamp(pixel, ivec2(0), size - 1);
+    return imageLoad(uSource, pixel).rgb;
+}
+
+vec3 sampleBilinear(ivec2 destPixel) {
+    vec2 sourceSize = vec2(imageSize(uSource));
+    vec2 destSize = vec2(imageSize(uDest));
+    vec2 coord = (vec2(destPixel) + 0.5) * (sourceSize / destSize) - 0.5;
+    ivec2 base = ivec2(floor(coord));
+    vec2 fraction = coord - vec2(base);
+    vec3 top = mix(loadClamped(base), loadClamped(base + ivec2(1, 0)), fraction.x);
+    vec3 bottom = mix(loadClamped(base + ivec2(0, 1)), loadClamped(base + ivec2(1, 1)), fraction.x);
+    return mix(top, bottom, fraction.y);
+}
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, imageSize(uDest))))
+        return;
+
+    vec3 color = sampleBilinear(pixel);
+    if (uInitialize < 0.5)
+        color += imageLoad(uDest, pixel).rgb;
+    imageStore(uDest, pixel, vec4(color, 1.0));
+}

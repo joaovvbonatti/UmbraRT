@@ -42,8 +42,12 @@ add_executable(UmbraRT
         src/scene/model/Triangle.h
         src/renderer/Renderer.h src/renderer/Renderer.cpp
         src/renderer/ComputePass.h src/renderer/ComputePass.cpp
+        src/renderer/ShaderProgram.h src/renderer/ShaderProgram.cpp
+        src/renderer/BloomPass.h src/renderer/BloomPass.cpp
+        src/renderer/PostProcessPass.h src/renderer/PostProcessPass.cpp
         src/ui/DebugUI.h src/ui/DebugUI.cpp
         src/ui/SceneEditorPanel.h src/ui/SceneEditorPanel.cpp
+        src/ui/PostProcessPanel.h src/ui/PostProcessPanel.cpp
         src/scene/acceleration/AABB.h
         src/scene/acceleration/BVHNode.h
         src/scene/acceleration/BVH.h
@@ -92,10 +96,15 @@ add_custom_target(SyncRuntimeAssets ALL
 )
 add_dependencies(UmbraRT SyncRuntimeAssets)
 
-# The compute shader is loaded from disk at runtime. Re-run the post-build
-# asset copy whenever it changes so the executable directory stays current.
+# The compute shaders are loaded from disk at runtime. Re-run the post-build
+# asset copy whenever they change so the executable directory stays current.
 set_property(TARGET UmbraRT APPEND PROPERTY LINK_DEPENDS
         ${CMAKE_SOURCE_DIR}/shaders/compute.comp
+        ${CMAKE_SOURCE_DIR}/shaders/bloom_brightpass.comp
+        ${CMAKE_SOURCE_DIR}/shaders/bloom_blur.comp
+        ${CMAKE_SOURCE_DIR}/shaders/bloom_downsample.comp
+        ${CMAKE_SOURCE_DIR}/shaders/bloom_upsample.comp
+        ${CMAKE_SOURCE_DIR}/shaders/composite.comp
 )
 
 target_sources(UmbraRT PRIVATE

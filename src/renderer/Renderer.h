@@ -1,6 +1,8 @@
 #pragma once
 
+#include "renderer/BloomPass.h"
 #include "renderer/ComputePass.h"
+#include "renderer/PostProcessPass.h"
 #include "glad/gl.h"
 
 class Renderer {
@@ -17,6 +19,14 @@ public:
     float getRenderScale() const { return computePass.getRenderScale(); }
     void setMaxPathDepth(int depth) { computePass.setMaxPathDepth(depth); }
     int getMaxPathDepth() const { return computePass.getMaxPathDepth(); }
+    void setBloomEnabled(bool enabled) { bloomPass.setEnabled(enabled); }
+    bool isBloomEnabled() const { return bloomPass.isEnabled(); }
+    void setBloomThreshold(float threshold) { bloomPass.setThreshold(threshold); }
+    float getBloomThreshold() const { return bloomPass.getThreshold(); }
+    void setBloomStrength(float strength) { bloomPass.setStrength(strength); }
+    float getBloomStrength() const { return bloomPass.getStrength(); }
+    void setBloomRadius(float radius) { bloomPass.setRadius(radius); }
+    float getBloomRadius() const { return bloomPass.getRadius(); }
     const BVHNode* getBVHRoot() const { return computePass.getBVHRoot(); }
     int getBVHMaxDepth() const { return computePass.getBVHMaxDepth(); }
     const Camera& getCamera() const { return lastCamera; }
@@ -32,6 +42,8 @@ public:
 private:
     GLuint renderTexture = 0;
     ComputePass computePass;
+    BloomPass bloomPass;
+    PostProcessPass postProcessPass;
     bool showBVH = false;
     int bvhMinimumLevel = 0;
     int bvhMaximumLevel = 10;

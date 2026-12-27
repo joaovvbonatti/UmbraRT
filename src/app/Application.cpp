@@ -27,6 +27,7 @@ int Application::run() {
         ui.drawCameraPanel(scene.camera);
         ui.drawSceneEditorPanel(scene);
         ui.drawRenderPanel(renderer);
+        ui.drawPostProcessPanel(renderer);
         ui.drawViewport(renderer);
         ui.endFrame();
 

@@ -1,0 +1,36 @@
+#version 430 core
+
+layout(local_size_x = 16, local_size_y = 16) in;
+layout(rgba32f, binding = 0) readonly uniform image2D uSource;
+layout(rgba16f, binding = 1) writeonly uniform image2D uDest;
+
+uniform float uThreshold;
+uniform float uSoftKnee;
+
+vec3 loadClamped(ivec2 pixel) {
+    ivec2 size = imageSize(uSource);
+    pixel = clamp(pixel, ivec2(0), size - 1);
+    return imageLoad(uSource, pixel).rgb;
+}
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, imageSize(uDest))))
+        return;
+
+    // 2x2 box downsample (RGBA32F accumulation is not linearly filterable).
+    ivec2 source = pixel * 2;
+    vec3 color = (loadClamped(source)
+        + loadClamped(source + ivec2(1, 0))
+        + loadClamped(source + ivec2(0, 1))
+        + loadClamped(source + ivec2(1, 1))) * 0.25;
+
+    float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    float knee = max(uThreshold * uSoftKnee, 1e-4);
+    float softLuminance = clamp(luminance - uThreshold + knee, 0.0, 2.0 * knee);
+    softLuminance = softLuminance * softLuminance / (4.0 * knee);
+    float contribution = max(softLuminance, luminance - uThreshold);
+    color *= contribution / max(luminance, 1e-4);
+
+    imageStore(uDest, pixel, vec4(color, 1.0));
+}

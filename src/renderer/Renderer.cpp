@@ -6,7 +6,12 @@ void Renderer::render(Scene& scene) {
         hasLastCamera = true;
         scene.markRenderDirty();
     }
-    renderTexture = computePass.execute(scene, viewportWidth, viewportHeight);
+    const GLuint hdrTexture = computePass.execute(scene, viewportWidth, viewportHeight);
+    const int width = computePass.getWidth();
+    const int height = computePass.getHeight();
+    const GLuint bloomTexture = bloomPass.execute(hdrTexture, width, height);
+    renderTexture = postProcessPass.execute(hdrTexture, bloomTexture, width, height,
+                                             bloomPass.getStrength());
     scene.markClean();
 }
 

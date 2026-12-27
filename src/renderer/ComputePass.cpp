@@ -3,43 +3,11 @@
 #include <glm/vec4.hpp>
 #include <algorithm>
 #include <cmath>
-#include <fstream>
-#include <iterator>
-#include <stdexcept>
-#include <string>
 #include <type_traits>
 #include <variant>
 #include <vector>
 
 namespace {
-std::string readFile(const char* path) {
-    std::ifstream file(path);
-    if (!file)
-        throw std::runtime_error(std::string("Failed to open compute shader: ") + path);
-    return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-}
-
-std::string shaderLog(GLuint shader) {
-    GLint length = 0;
-    glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
-    if (length <= 1)
-        return {};
-    std::vector<char> log(static_cast<size_t>(length));
-    GLsizei written = 0;
-    glGetShaderInfoLog(shader, length, &written, log.data());
-    return {log.data(), static_cast<size_t>(written)};
-}
-
-std::string programLog(GLuint program) {
-    GLint length = 0;
-    glGetProgramiv(program, GL_INFO_LOG_LENGTH, &length);
-    if (length <= 1)
-        return {};
-    std::vector<char> log(static_cast<size_t>(length));
-    GLsizei written = 0;
-    glGetProgramInfoLog(program, length, &written, log.data());
-    return {log.data(), static_cast<size_t>(written)};
-}
 
 // One GPU record for every bounded primitive (spheres, boxes and the
 // parametric shapes). params0/params1 are repurposed per kind; the kind
@@ -264,35 +232,9 @@ void uploadBuffer(GLuint buffer, GLuint binding, const std::vector<T>& values) {
 }
 }
 
-ComputePass::ComputePass() {
+ComputePass::ComputePass()
+    : program("shaders/compute.comp") {
     glGenBuffers(BufferCount, sceneBuffers);
-    const std::string source = readFile("shaders/compute.comp");
-    const GLuint shader = glCreateShader(GL_COMPUTE_SHADER);
-    const char* sourceText = source.c_str();
-    glShaderSource(shader, 1, &sourceText, nullptr);
-    glCompileShader(shader);
-
-    GLint compiled = GL_FALSE;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
-    if (compiled != GL_TRUE) {
-        const std::string log = shaderLog(shader);
-        glDeleteShader(shader);
-        throw std::runtime_error("Failed to compile 'shaders/compute.comp':\n" + log);
-    }
-
-    program = glCreateProgram();
-    glAttachShader(program, shader);
-    glLinkProgram(program);
-    glDeleteShader(shader);
-
-    GLint linked = GL_FALSE;
-    glGetProgramiv(program, GL_LINK_STATUS, &linked);
-    if (linked != GL_TRUE) {
-        const std::string log = programLog(program);
-        glDeleteProgram(program);
-        program = 0;
-        throw std::runtime_error("Failed to link compute program:\n" + log);
-    }
 
     static constexpr const char* uniformNames[UniformCount] = {
         "uResolution", "uPrimitiveCount", "uPlaneCount", "uTriangleCount",
@@ -302,15 +244,11 @@ ComputePass::ComputePass() {
         "uMaxPathDepth", "uFogEnabled", "uFogColor", "uFogStart", "uFogEnd"
     };
     for (int i = 0; i < UniformCount; ++i)
-        uniformLocations[i] = glGetUniformLocation(program, uniformNames[i]);
+        uniformLocations[i] = program.uniformLocation(uniformNames[i]);
 }
 
 ComputePass::~ComputePass() {
-    if (program != 0)
-        glDeleteProgram(program);
     glDeleteTextures(2, accumulationTextures);
-    if (displayTexture != 0)
-        glDeleteTextures(1, &displayTexture);
     glDeleteBuffers(BufferCount, sceneBuffers);
 }
 
@@ -421,10 +359,6 @@ void ComputePass::resize(int newWidth, int newHeight) {
 
     if (accumulationTextures[0] != 0 || accumulationTextures[1] != 0)
         glDeleteTextures(2, accumulationTextures);
-    if (displayTexture != 0) {
-        glDeleteTextures(1, &displayTexture);
-        displayTexture = 0;
-    }
 
     width = newWidth;
     height = newHeight;
@@ -437,13 +371,6 @@ void ComputePass::resize(int newWidth, int newHeight) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
-    glGenTextures(1, &displayTexture);
-    glBindTexture(GL_TEXTURE_2D, displayTexture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindTexture(GL_TEXTURE_2D, 0);
     currentAccumulationIndex = 0;
     sampleCount = 0;
@@ -466,11 +393,10 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
         currentAccumulationIndex = 0;
     }
 
-    glUseProgram(program);
+    glUseProgram(program.id());
     const int outputIndex = 1 - currentAccumulationIndex;
     glBindImageTexture(0, accumulationTextures[outputIndex], 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     glBindImageTexture(1, accumulationTextures[currentAccumulationIndex], 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
-    glBindImageTexture(2, displayTexture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
     glUniform2i(uniformLocations[UResolution], width, height);
     glUniform1i(uniformLocations[UPrimitiveCount], primitiveCount);
     glUniform1i(uniformLocations[UPlaneCount], planeCount);
@@ -499,8 +425,7 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
     glBindImageTexture(0, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     glBindImageTexture(1, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
-    glBindImageTexture(2, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
     currentAccumulationIndex = outputIndex;
     ++sampleCount;
-    return displayTexture;
+    return accumulationTextures[currentAccumulationIndex];
 }

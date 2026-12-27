@@ -1,6 +1,7 @@
 #pragma once
 #include "scene/Camera.h"
 #include "renderer/Renderer.h"
+#include "ui/PostProcessPanel.h"
 #include "ui/SceneEditorPanel.h"
 #include "scene/Scene.h"
 #include "GLFW/glfw3.h"
@@ -17,7 +18,9 @@ public:
     bool drawSceneEditorPanel(Scene& scene);
     bool drawCameraPanel(Camera& camera);
     void drawRenderPanel(Renderer& renderer);
+    void drawPostProcessPanel(Renderer& renderer);
     void drawViewport(Renderer& renderer);
 private:
     SceneEditorPanel sceneEditorPanel;
+    PostProcessPanel postProcessPanel;
 };
