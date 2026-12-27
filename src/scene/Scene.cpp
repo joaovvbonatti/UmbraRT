@@ -212,62 +212,81 @@ Scene primitiveShowcase() {
     Scene scene;
     const Material ivory(Material::DIFFUSE, glm::vec3(0.82f, 0.78f, 0.68f), 0.0f, 0.0f, 1.5f);
     const Material red(Material::DIFFUSE, glm::vec3(0.78f, 0.12f, 0.08f), 0.0f, 0.0f, 1.5f);
-    const Material blueMetal(Material::METAL, glm::vec3(0.12f, 0.36f, 0.82f), 0.12f, 0.0f, 1.5f);
-    const Material gold(Material::METAL, glm::vec3(0.92f, 0.55f, 0.12f), 0.22f, 0.0f, 1.5f);
+    const Material blueGlass(Material::DIELECTRIC, glm::vec3(0.15f, 0.35f, 0.85f), 0.05f, 0.0f, 1.5f);
+    const Material gold(Material::METAL, glm::vec3(0.92f, 0.55f, 0.12f), 0.25f, 0.0f, 1.5f);
 
+    // Checker floor alternating two metals: polished light silver against
+    // matte dark metal, so the roughness contrast reads in the reflections.
     scene.primitives.emplace_back(Plane{
         at(glm::vec3(0.0f, 0.0f, 0.0f)), glm::vec3(0.0f, 1.0f, 0.0f),
-        Material(Material::DIFFUSE, glm::vec3(0.88f), 0.0f, 0.0f, 1.5f),
-        true, 1.25f,
-        Material(Material::DIFFUSE, glm::vec3(0.16f, 0.19f, 0.24f), 0.0f, 0.0f, 1.5f)});
+        Material(Material::METAL, glm::vec3(0.82f, 0.83f, 0.86f), 0.08f, 0.0f, 1.5f),
+        true, 1.5f,
+        Material(Material::METAL, glm::vec3(0.32f, 0.33f, 0.36f), 0.85f, 0.0f, 1.5f)});
 
-    scene.primitives.emplace_back(Sphere{at(glm::vec3(-3.0f, 1.1f, 0.0f)), 1.1f, red});
-    scene.primitives.emplace_back(Sphere{at(glm::vec3(0.0f, 1.05f, -0.25f)), 1.05f, blueMetal});
-    scene.primitives.emplace_back(Box{at(glm::vec3(3.0f, 0.95f, 0.0f)), glm::vec3(1.8f, 1.9f, 1.8f), ivory});
-    scene.primitives.emplace_back(Cylinder{at(glm::vec3(0.0f, 1.2f, -3.3f)), 0.75f, 2.4f, gold});
-    scene.primitives.emplace_back(Cone{at(glm::vec3(4.9f, 1.4f, -3.1f)), 0.9f, 2.8f,
+    // Aligned 5x5 grid on the floor, 3 units between cells. Each primitive
+    // rests on the floor, so cellPosition takes its center height.
+    constexpr int columns = 5;
+    constexpr float spacing = 3.0f;
+    int cell = 0;
+    auto cellPosition = [&](float centerY) {
+        const int column = cell % columns;
+        const int row = cell / columns;
+        ++cell;
+        return glm::vec3((column - (columns - 1) * 0.5f) * spacing, centerY, 2.0f - row * spacing);
+    };
+
+    scene.primitives.emplace_back(Sphere{at(cellPosition(1.1f)), 1.1f, red});
+    scene.primitives.emplace_back(Sphere{at(cellPosition(1.05f)), 1.05f, blueGlass});
+    scene.primitives.emplace_back(Box{at(cellPosition(0.95f)), glm::vec3(1.8f, 1.9f, 1.8f), ivory});
+    scene.primitives.emplace_back(Cylinder{at(cellPosition(1.2f)), 0.75f, 2.4f, gold});
+    scene.primitives.emplace_back(Cone{at(cellPosition(1.4f)), 0.9f, 2.8f,
         Material(Material::DIFFUSE, glm::vec3(0.72f, 0.20f, 0.72f), 0.0f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(Capsule{at(glm::vec3(-5.2f, 1.4f, -3.1f)), 0.65f, 2.8f,
-        Material(Material::METAL, glm::vec3(0.12f, 0.68f, 0.72f), 0.18f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(Torus{at(glm::vec3(0.0f, 1.1f, -5.7f)), 1.0f, 0.32f,
-        Material(Material::METAL, glm::vec3(0.82f, 0.48f, 0.12f), 0.12f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(Paraboloid{at(glm::vec3(4.2f, 1.0f, -5.7f)), 0.85f, 2.0f,
+    scene.primitives.emplace_back(Capsule{at(cellPosition(1.4f)), 0.65f, 2.8f,
+        Material(Material::DIELECTRIC, glm::vec3(0.10f, 0.65f, 0.70f), 0.08f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Torus{at(cellPosition(0.32f)), 1.0f, 0.32f,
+        Material(Material::METAL, glm::vec3(0.85f, 0.45f, 0.20f), 0.08f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Paraboloid{at(cellPosition(1.0f)), 0.85f, 2.0f,
         Material(Material::DIFFUSE, glm::vec3(0.86f, 0.52f, 0.16f), 0.0f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(Ellipsoid{at(glm::vec3(-4.2f, 1.0f, -5.7f)), glm::vec3(1.0f, 0.7f, 0.55f),
-        Material(Material::METAL, glm::vec3(0.24f, 0.58f, 0.82f), 0.16f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(HyperbolicParaboloid{at(glm::vec3(-2.0f, 3.0f, -8.0f)), glm::vec2(0.9f, 0.9f), 0.9f,
-        Material(Material::METAL, glm::vec3(0.78f, 0.32f, 0.16f), 0.14f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(Hyperboloid{at(glm::vec3(2.0f, 2.0f, -8.0f)), glm::vec2(0.65f, 0.65f), 0.8f, 1.1f,
-        Material(Material::METAL, glm::vec3(0.22f, 0.68f, 0.48f), 0.13f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(EllipticParaboloid{at(glm::vec3(-4.2f, 1.2f, -11.0f)), glm::vec2(0.85f, 0.55f), 1.5f,
+    scene.primitives.emplace_back(Ellipsoid{at(cellPosition(0.7f)), glm::vec3(1.0f, 0.7f, 0.55f),
+        Material(Material::METAL, glm::vec3(0.24f, 0.58f, 0.82f), 0.30f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(HyperbolicParaboloid{at(cellPosition(0.9f)), glm::vec2(0.9f, 0.9f), 0.9f,
+        Material(Material::DIFFUSE, glm::vec3(0.78f, 0.32f, 0.16f), 0.0f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Hyperboloid{at(cellPosition(1.1f)), glm::vec2(0.65f, 0.65f), 0.8f, 1.1f,
+        Material(Material::METAL, glm::vec3(0.22f, 0.68f, 0.48f), 0.06f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(EllipticParaboloid{at(cellPosition(0.75f)), glm::vec2(0.85f, 0.55f), 1.5f,
         Material(Material::DIFFUSE, glm::vec3(0.88f, 0.60f, 0.15f), 0.0f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(HyperboloidTwoSheets{at(glm::vec3(4.2f, 2.2f, -11.0f)), glm::vec2(0.55f, 0.75f), 0.7f, 1.45f,
-        Material(Material::METAL, glm::vec3(0.66f, 0.28f, 0.72f), 0.15f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(Disk{at(glm::vec3(-5.0f, 3.7f, -6.2f)), glm::vec3(0.0f, 0.0f, 1.0f), 0.8f,
-        Material(Material::METAL, glm::vec3(0.78f, 0.20f, 0.14f), 0.15f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(Rectangle{at(glm::vec3(5.0f, 3.7f, -6.2f)), glm::vec3(0.0f, 0.0f, 1.0f), glm::vec2(0.95f, 0.65f),
-        Material(Material::METAL, glm::vec3(0.16f, 0.42f, 0.82f), 0.12f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(Prism{at(glm::vec3(-2.2f, 1.0f, -13.0f)), 0.8f, 2.0f, 6,
+    scene.primitives.emplace_back(HyperboloidTwoSheets{at(cellPosition(1.45f)), glm::vec2(0.55f, 0.75f), 0.7f, 1.45f,
+        Material(Material::DIELECTRIC, glm::vec3(0.55f, 0.30f, 0.75f), 0.12f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Disk{at(cellPosition(0.8f)), glm::vec3(0.0f, 0.0f, 1.0f), 0.8f,
+        Material(Material::METAL, glm::vec3(0.78f, 0.20f, 0.14f), 0.38f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Rectangle{at(cellPosition(0.65f)), glm::vec3(0.0f, 0.0f, 1.0f), glm::vec2(0.95f, 0.65f),
+        Material(Material::DIFFUSE, glm::vec3(0.25f, 0.42f, 0.62f), 0.0f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Prism{at(cellPosition(1.0f)), 0.8f, 2.0f, 6,
         Material(Material::METAL, glm::vec3(0.18f, 0.66f, 0.72f), 0.16f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(Pyramid{at(glm::vec3(2.2f, 1.0f, -13.0f)), 0.9f, 2.0f, 4,
+    scene.primitives.emplace_back(Pyramid{at(cellPosition(1.0f)), 0.9f, 2.0f, 4,
         Material(Material::DIFFUSE, glm::vec3(0.78f, 0.52f, 0.16f), 0.0f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(ConeFrustum{at(glm::vec3(-5.0f, 1.0f, -14.5f)), 0.9f, 0.45f, 2.0f,
-        Material(Material::METAL, glm::vec3(0.74f, 0.28f, 0.16f), 0.16f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(TruncatedPrism{at(glm::vec3(5.0f, 1.0f, -14.5f)), 0.9f, 0.55f, 2.0f, 5,
-        Material(Material::METAL, glm::vec3(0.18f, 0.58f, 0.76f), 0.14f, 0.0f, 1.5f)});
-    scene.primitives.emplace_back(RoundedBox{at(glm::vec3(0.0f, 0.9f, -16.5f)), glm::vec3(1.6f, 1.6f, 1.6f), 0.28f,
-        Material(Material::DIFFUSE, glm::vec3(0.78f, 0.24f, 0.38f), 0.0f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(ConeFrustum{at(cellPosition(1.0f)), 0.9f, 0.45f, 2.0f,
+        Material(Material::METAL, glm::vec3(0.74f, 0.28f, 0.16f), 0.42f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(TruncatedPrism{at(cellPosition(1.0f)), 0.9f, 0.55f, 2.0f, 5,
+        Material(Material::DIFFUSE, glm::vec3(0.30f, 0.58f, 0.76f), 0.0f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(RoundedBox{at(cellPosition(0.8f)), glm::vec3(1.6f, 1.6f, 1.6f), 0.28f,
+        Material(Material::DIELECTRIC, glm::vec3(0.85f, 0.45f, 0.55f), 0.15f, 0.0f, 1.5f)});
 
     Triangle triangle;
-    triangle.v0 = glm::vec3(-4.0f, 0.03f, -3.4f);
-    triangle.v1 = glm::vec3(-2.2f, 0.03f, -3.4f);
-    triangle.v2 = glm::vec3(-3.1f, 1.8f, -3.4f);
+    const glm::vec3 triangleBase = cellPosition(0.0f);
+    triangle.v0 = triangleBase + glm::vec3(-0.9f, 0.03f, 0.0f);
+    triangle.v1 = triangleBase + glm::vec3(0.9f, 0.03f, 0.0f);
+    triangle.v2 = triangleBase + glm::vec3(0.0f, 1.8f, 0.0f);
     const glm::vec3 faceNormal = glm::normalize(glm::cross(triangle.v1 - triangle.v0, triangle.v2 - triangle.v0));
     triangle.n0 = triangle.n1 = triangle.n2 = faceNormal;
     triangle.material = Material(Material::DIFFUSE, glm::vec3(0.18f, 0.72f, 0.32f), 0.0f, 0.0f, 1.5f);
     scene.triangles.push_back(triangle);
 
-    scene.primitives.emplace_back(Box{at(glm::vec3(0.0f, 5.5f, -1.0f)), glm::vec3(2.0f, 0.08f, 1.0f),
+    // Luminous rectangle floating horizontally above the middle of the
+    // grid, like a skylight. A thin emissive box (rather than a Rectangle
+    // primitive) so that it is sampled as an area light; it clears the
+    // tallest primitive by about 4 units.
+    scene.primitives.emplace_back(Box{at(glm::vec3(0.0f, 7.0f, -4.0f)), glm::vec3(7.0f, 0.08f, 4.0f),
         Material(Material::DIFFUSE, glm::vec3(1.0f, 0.88f, 0.68f), 0.0f, 20.0f, 1.5f)});
     scene.camera.position = glm::vec3(0.0f, 3.2f, 11.5f);
     scene.camera.yaw = -90.0f;
