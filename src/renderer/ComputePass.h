@@ -25,13 +25,19 @@ public:
     int getBVHMaxDepth() const { return bvh.getMaxDepth(); }
 
 private:
+    // SSBO bindings in the shader, in upload order.
+    enum SceneBuffer {
+        BufferPrimitives = 0,
+        BufferPlanes = 1,
+        BufferTriangles = 2,
+        BufferBVHNodes = 3,
+        BufferEmitters = 4,
+        BufferBVHPrimitives = 5,
+        BufferCount
+    };
+
     enum UniformIndex {
-        UResolution, USphereCount, UBoxCount, UCylinderCount, UConeCount, UCapsuleCount, UTorusCount,
-        UParaboloidCount, UEllipsoidCount, UPlaneCount, UTriangleCount,
-        UHyperbolicParaboloidCount, UHyperboloidCount, UEllipticParaboloidCount, UHyperboloidTwoSheetsCount,
-        UPrismCount, UPyramidCount,
-        UConeFrustumCount, UTruncatedPrismCount,
-        URoundedBoxCount,
+        UResolution, UPrimitiveCount, UPlaneCount, UTriangleCount,
         UBVHNodeCount, UEmitterCount, UUseBVH, UFrame, USampleCount,
         UMaxSampleLuminance, UCameraPosition, UCameraForward, UCameraRight,
         UCameraUp, UCameraScale, USkyColor, USkyHorizon, USkyIntensity, UMaxPathDepth,
@@ -44,9 +50,12 @@ private:
     GLint uniformLocations[UniformCount]{};
     GLuint accumulationTextures[2]{};
     GLuint displayTexture = 0;
-    GLuint sceneBuffers[8]{};
+    GLuint sceneBuffers[BufferCount]{};
     BVH bvh;
     int bvhNodeCount = 0;
+    int primitiveCount = 0;
+    int planeCount = 0;
+    int triangleCount = 0;
     int emitterCount = 0;
     bool sceneUploaded = false;
     bool useBVH = true;

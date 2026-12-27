@@ -14,82 +14,16 @@ int measureDepth(const BVHNode* node, int depth = 0) {
 }
 }
 
-void BVH::build(const Scene& scene) {
+void BVH::build(std::span<const BVHPrimitiveInput> primitives) {
     root.reset();
     primitivesRefs.clear();
     primitiveBounds.clear();
 
-    for (uint32_t i = 0; i < scene.spheres.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::Sphere, i});
-        primitiveBounds.push_back(scene.spheres[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.boxes.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::Box, i});
-        primitiveBounds.push_back(scene.boxes[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.cylinders.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::Cylinder, i});
-        primitiveBounds.push_back(scene.cylinders[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.cones.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::Cone, i});
-        primitiveBounds.push_back(scene.cones[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.capsules.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::Capsule, i});
-        primitiveBounds.push_back(scene.capsules[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.tori.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::Torus, i});
-        primitiveBounds.push_back(scene.tori[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.paraboloids.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::Paraboloid, i});
-        primitiveBounds.push_back(scene.paraboloids[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.ellipsoids.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::Ellipsoid, i});
-        primitiveBounds.push_back(scene.ellipsoids[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.hyperbolicParaboloids.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::HyperbolicParaboloid, i});
-        primitiveBounds.push_back(scene.hyperbolicParaboloids[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.hyperboloids.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::Hyperboloid, i});
-        primitiveBounds.push_back(scene.hyperboloids[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.ellipticParaboloids.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::EllipticParaboloid, i});
-        primitiveBounds.push_back(scene.ellipticParaboloids[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.hyperboloidsTwoSheets.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::HyperboloidTwoSheets, i});
-        primitiveBounds.push_back(scene.hyperboloidsTwoSheets[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.prisms.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::Prism, i});
-        primitiveBounds.push_back(scene.prisms[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.pyramids.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::Pyramid, i});
-        primitiveBounds.push_back(scene.pyramids[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.coneFrustums.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::ConeFrustum, i});
-        primitiveBounds.push_back(scene.coneFrustums[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.truncatedPrisms.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::TruncatedPrism, i});
-        primitiveBounds.push_back(scene.truncatedPrisms[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.roundedBoxes.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::RoundedBox, i});
-        primitiveBounds.push_back(scene.roundedBoxes[i].getAABB());
-    }
-    for (uint32_t i = 0; i < scene.triangles.size(); ++i) {
-        primitivesRefs.push_back({PrimitiveType::Triangle, i});
-        primitiveBounds.push_back(scene.triangles[i].getAABB());
+    primitivesRefs.reserve(primitives.size());
+    primitiveBounds.reserve(primitives.size());
+    for (const BVHPrimitiveInput& primitive : primitives) {
+        primitivesRefs.push_back({primitive.type, primitive.index});
+        primitiveBounds.push_back(primitive.bounds);
     }
 
     if (!primitivesRefs.empty())

@@ -1,11 +1,11 @@
 #pragma once
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include "glm/vec4.hpp"
 #include "BVHNode.h"
-#include "scene/Scene.h"
 
 // data: internal node = (left child, right child, -1, escape node);
 // leaf = (escape node, primitive index, primitive type, -1).
@@ -20,9 +20,17 @@ struct LinearBVHPrimitive {
     int index;
 };
 
+// One bounded primitive prepared for BVH construction by the caller
+// (ComputePass): its bounds plus the GPU reference the shader will use.
+struct BVHPrimitiveInput {
+    AABB bounds;
+    GpuPrimitiveKind type;
+    uint32_t index;
+};
+
 class BVH {
     public:
-    void build(const Scene& scene);
+    void build(std::span<const BVHPrimitiveInput> primitives);
     std::vector<LinearBVHNode> linearize(std::vector<LinearBVHPrimitive>& primitives) const;
 
     const BVHNode* getRoot() const {

@@ -3,20 +3,20 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <random>
 
+namespace {
+Transform at(const glm::vec3& position) { return Transform(position); }
+} // namespace
 
 Scene randomScene(int seed) {
     Scene scene;
 
     std::mt19937 rng(seed);
 
-    auto randomFloat = [&](float min, float max)
-    {
-        std::uniform_real_distribution<float> dist(min, max);
-        return dist(rng);
+    auto randomFloat = [&](float min, float max) {
+        return std::uniform_real_distribution<float>(min, max)(rng);
     };
 
-    auto randomVec3 = [&](float min, float max)
-    {
+    auto randomVec3 = [&](float min, float max) {
         return glm::vec3(
             randomFloat(min, max),
             randomFloat(min, max),
@@ -47,9 +47,7 @@ Scene randomScene(int seed) {
                 emission = 0.0;
             Material material = Material(materialType, albedo, 0.1, emission, 0.0);
 
-            Sphere randomSphere = Sphere(position, radius, material);
-
-            scene.spheres.emplace_back(randomSphere);
+            scene.primitives.emplace_back(Sphere{at(position), radius, material});
         }
     }
 
@@ -74,9 +72,7 @@ Scene randomScene(int seed) {
                 emission = 0.0;
             Material material = Material(materialType, albedo, 0.1, emission, 0.0);
 
-            Box randomBox = Box(position, size, material);
-
-            scene.boxes.emplace_back(randomBox);
+            scene.primitives.emplace_back(Box{at(position), size, material});
         }
     }
 
@@ -85,7 +81,7 @@ Scene randomScene(int seed) {
     float radius = 5.0;
     glm::vec3 albedo = glm::vec3(1.0, 0.0, 0.0);
     Material material = Material(Material::DIFFUSE, albedo, 0.0, 5.0, 0.0);
-    scene.spheres.emplace_back(position, radius, material);
+    scene.primitives.emplace_back(Sphere{at(position), radius, material});
 
     return scene;
 }
@@ -128,57 +124,53 @@ Scene floatingGridScene(int seed) {
                 );
 
                 if (randomFloat(0.0f, 1.0f) < 0.5f) {
-                    scene.spheres.emplace_back(position, size, material);
+                    scene.primitives.emplace_back(Sphere{at(position), size, material});
                 } else {
                     const float side = size * 2.0f;
-                    scene.boxes.emplace_back(position, glm::vec3(side), material);
+                    scene.primitives.emplace_back(Box{at(position), glm::vec3(side), material});
                 }
             }
         }
     }
 
-    scene.planes.emplace_back();
-    scene.planes.back().point = glm::vec3(0.0f);
-    scene.planes.back().normal = glm::vec3(0.0f, 1.0f, 0.0f);
-    scene.planes.back().material = Material(Material::DIFFUSE, glm::vec3(0.45f), 0.0f, 0.0f, 0.0f);
+    scene.primitives.emplace_back(Plane{at(glm::vec3(0.0f)), glm::vec3(0.0f, 1.0f, 0.0f),
+        Material(Material::DIFFUSE, glm::vec3(0.45f), 0.0f, 0.0f, 0.0f)});
     return scene;
 }
 
 Scene cornell() {
     Scene scene;
 
-    Box light = Box(glm::vec3(0.0, 10.0, 0.0), glm::vec3(1.0, 0.01, 1.0), Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 100.0, 0.0));
-    scene.boxes.push_back(light);
+    auto addBox = [&](const glm::vec3& position, const glm::vec3& size, const Material& material) {
+        scene.primitives.emplace_back(Box{at(position), size, material});
+    };
+    auto addPlane = [&](const glm::vec3& point, const glm::vec3& normal, const Material& material) {
+        scene.primitives.emplace_back(Plane{at(point), normal, material});
+    };
 
-    Plane floor = Plane(glm::vec3(0.0), glm::vec3(0.0, 1.0, 0.0), Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 0.0, 0.0));
-    scene.planes.push_back(floor);
-    Plane ceiling = Plane(glm::vec3(0.0, 10.0, 0.0), glm::vec3(0.0, -1.0, 0.0), Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 0.0, 0.0));
-    scene.planes.push_back(ceiling);
-    Plane back = Plane(glm::vec3(10.0, 1.0, 0.0), glm::vec3(-1.0, 0.0, 0.0), Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 0.0, 0.0));
-    scene.planes.push_back(back);
-    Plane left = Plane(glm::vec3(0.0, 1.0, -5.0), glm::vec3(0.0, 0.0, 1.0), Material(Material::DIFFUSE, glm::vec3(1.0, 0.0, 0.0), 0.0, 0.0, 0.0));
-    scene.planes.push_back(left);
-    Plane right = Plane(glm::vec3(0.0, 1.0, 5.0), glm::vec3(0.0, 0.0, -1.0), Material(Material::DIFFUSE, glm::vec3(0.0, 1.0, 0.0), 0.0, 0.0, 0.0));
-    scene.planes.push_back(right);
-    Plane front = Plane(glm::vec3(-20.0, 0.0, 0.0), glm::vec3(1.0, 0.0, 0.0), Material(Material::DIFFUSE, glm::vec3(0.0), 0.0, 0.0, 0.0));
-    scene.planes.push_back(front);
+    addBox(glm::vec3(0.0, 10.0, 0.0), glm::vec3(1.0, 0.01, 1.0),
+           Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 100.0, 0.0));
 
-    /*
-    Sphere metal = Sphere(glm::vec3(3.0, 2.0, 2.0), 2.0, Material(Material::METAL, glm::vec3(1.0), 0.1, 0.0, 0.0));
-    scene.spheres.push_back(metal);
-    Sphere diffuse = Sphere(glm::vec3(2.0, 1.0, -2.0), 1.0, Material(Material::DIFFUSE, glm::vec3(1.0, 1.0, 0.0), 0.0, 0.0, 0.0));
-    scene.spheres.push_back(diffuse);
-    Box box = Box(glm::vec3(6.0, 3.0, -2.0), glm::vec3(3.0, 7.0, 3.0), Material(Material::DIELECTRIC, glm::vec3(0.0, 0.0, 1.0), 0.0, 0.0, 1.5));
-    scene.boxes.push_back(box);
-    */
+    addPlane(glm::vec3(0.0), glm::vec3(0.0, 1.0, 0.0),
+             Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 0.0, 0.0)); // floor
+    addPlane(glm::vec3(0.0, 10.0, 0.0), glm::vec3(0.0, -1.0, 0.0),
+             Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 0.0, 0.0)); // ceiling
+    addPlane(glm::vec3(10.0, 1.0, 0.0), glm::vec3(-1.0, 0.0, 0.0),
+             Material(Material::DIFFUSE, glm::vec3(1.0), 0.0, 0.0, 0.0)); // back
+    addPlane(glm::vec3(0.0, 1.0, -5.0), glm::vec3(0.0, 0.0, 1.0),
+             Material(Material::DIFFUSE, glm::vec3(1.0, 0.0, 0.0), 0.0, 0.0, 0.0)); // left
+    addPlane(glm::vec3(0.0, 1.0, 5.0), glm::vec3(0.0, 0.0, -1.0),
+             Material(Material::DIFFUSE, glm::vec3(0.0, 1.0, 0.0), 0.0, 0.0, 0.0)); // right
+    addPlane(glm::vec3(-20.0, 0.0, 0.0), glm::vec3(1.0, 0.0, 0.0),
+             Material(Material::DIFFUSE, glm::vec3(0.0), 0.0, 0.0, 0.0)); // front
 
     return scene;
 }
 
 Scene dragonScene() {
     Scene scene;
-    scene.planes.emplace_back(glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f),
-        Material(Material::DIFFUSE, glm::vec3(0.65f), 0.0f, 0.0f, 0.0f));
+    scene.primitives.emplace_back(Plane{at(glm::vec3(0.0f)), glm::vec3(0.0f, 1.0f, 0.0f),
+        Material(Material::DIFFUSE, glm::vec3(0.65f), 0.0f, 0.0f, 0.0f)});
     return scene;
 }
 
@@ -199,8 +191,8 @@ Scene sponzaScene() {
 
     // Broad overhead emitters keep the long interior readable in the path tracer.
     const Material warmLight(Material::DIFFUSE, glm::vec3(1.0f, 0.82f, 0.62f), 0.0f, 18.0f, 1.5f);
-    scene.boxes.push_back(Box{glm::vec3(-3.5f, 7.0f, 0.0f), glm::vec3(3.0f, 0.08f, 2.0f), warmLight});
-    scene.boxes.push_back(Box{glm::vec3(3.5f, 7.0f, 0.0f), glm::vec3(3.0f, 0.08f, 2.0f), warmLight});
+    scene.primitives.emplace_back(Box{at(glm::vec3(-3.5f, 7.0f, 0.0f)), glm::vec3(3.0f, 0.08f, 2.0f), warmLight});
+    scene.primitives.emplace_back(Box{at(glm::vec3(3.5f, 7.0f, 0.0f)), glm::vec3(3.0f, 0.08f, 2.0f), warmLight});
 
     scene.skyColor = glm::vec3(0.22f, 0.34f, 0.52f);
     scene.skyHorizon = glm::vec3(0.72f, 0.78f, 0.84f);
@@ -223,125 +215,48 @@ Scene primitiveShowcase() {
     const Material blueMetal(Material::METAL, glm::vec3(0.12f, 0.36f, 0.82f), 0.12f, 0.0f, 1.5f);
     const Material gold(Material::METAL, glm::vec3(0.92f, 0.55f, 0.12f), 0.22f, 0.0f, 1.5f);
 
-    Plane floor;
-    floor.point = glm::vec3(0.0f, 0.0f, 0.0f);
-    floor.normal = glm::vec3(0.0f, 1.0f, 0.0f);
-    floor.material = Material(Material::DIFFUSE, glm::vec3(0.88f), 0.0f, 0.0f, 1.5f);
-    floor.checkerEnabled = true;
-    floor.checkerScale = 1.25f;
-    floor.checkerMaterial = Material(Material::DIFFUSE, glm::vec3(0.16f, 0.19f, 0.24f), 0.0f, 0.0f, 1.5f);
-    scene.planes.push_back(floor);
+    scene.primitives.emplace_back(Plane{
+        at(glm::vec3(0.0f, 0.0f, 0.0f)), glm::vec3(0.0f, 1.0f, 0.0f),
+        Material(Material::DIFFUSE, glm::vec3(0.88f), 0.0f, 0.0f, 1.5f),
+        true, 1.25f,
+        Material(Material::DIFFUSE, glm::vec3(0.16f, 0.19f, 0.24f), 0.0f, 0.0f, 1.5f)});
 
-    scene.spheres.emplace_back(glm::vec3(-3.0f, 1.1f, 0.0f), 1.1f, red);
-    scene.spheres.emplace_back(glm::vec3(0.0f, 1.05f, -0.25f), 1.05f, blueMetal);
-    scene.boxes.emplace_back(glm::vec3(3.0f, 0.95f, 0.0f), glm::vec3(1.8f, 1.9f, 1.8f), ivory);
-    scene.cylinders.emplace_back();
-    scene.cylinders.back().position = glm::vec3(0.0f, 1.2f, -3.3f);
-    scene.cylinders.back().radius = 0.75f;
-    scene.cylinders.back().height = 2.4f;
-    scene.cylinders.back().material = gold;
-
-    scene.cones.emplace_back();
-    scene.cones.back().position = glm::vec3(4.9f, 1.4f, -3.1f);
-    scene.cones.back().radius = 0.9f;
-    scene.cones.back().height = 2.8f;
-    scene.cones.back().material = Material(Material::DIFFUSE, glm::vec3(0.72f, 0.20f, 0.72f), 0.0f, 0.0f, 1.5f);
-
-    scene.capsules.emplace_back();
-    scene.capsules.back().position = glm::vec3(-5.2f, 1.4f, -3.1f);
-    scene.capsules.back().radius = 0.65f;
-    scene.capsules.back().height = 2.8f;
-    scene.capsules.back().material = Material(Material::METAL, glm::vec3(0.12f, 0.68f, 0.72f), 0.18f, 0.0f, 1.5f);
-
-    scene.tori.emplace_back();
-    scene.tori.back().position = glm::vec3(0.0f, 1.1f, -5.7f);
-    scene.tori.back().majorRadius = 1.0f;
-    scene.tori.back().minorRadius = 0.32f;
-    scene.tori.back().material = Material(Material::METAL, glm::vec3(0.82f, 0.48f, 0.12f), 0.12f, 0.0f, 1.5f);
-
-    scene.paraboloids.emplace_back();
-    scene.paraboloids.back().position = glm::vec3(4.2f, 1.0f, -5.7f);
-    scene.paraboloids.back().baseRadius = 0.85f;
-    scene.paraboloids.back().height = 2.0f;
-    scene.paraboloids.back().material = Material(Material::DIFFUSE, glm::vec3(0.86f, 0.52f, 0.16f), 0.0f, 0.0f, 1.5f);
-
-    scene.ellipsoids.emplace_back();
-    scene.ellipsoids.back().position = glm::vec3(-4.2f, 1.0f, -5.7f);
-    scene.ellipsoids.back().radii = glm::vec3(1.0f, 0.7f, 0.55f);
-    scene.ellipsoids.back().material = Material(Material::METAL, glm::vec3(0.24f, 0.58f, 0.82f), 0.16f, 0.0f, 1.5f);
-
-    scene.hyperbolicParaboloids.emplace_back();
-    scene.hyperbolicParaboloids.back().position = glm::vec3(-2.0f, 3.0f, -8.0f);
-    scene.hyperbolicParaboloids.back().footprint = glm::vec2(0.9f, 0.9f);
-    scene.hyperbolicParaboloids.back().height = 0.9f;
-    scene.hyperbolicParaboloids.back().material = Material(Material::METAL, glm::vec3(0.78f, 0.32f, 0.16f), 0.14f, 0.0f, 1.5f);
-
-    scene.hyperboloids.emplace_back();
-    scene.hyperboloids.back().position = glm::vec3(2.0f, 2.0f, -8.0f);
-    scene.hyperboloids.back().radii = glm::vec2(0.65f, 0.65f);
-    scene.hyperboloids.back().verticalRadius = 0.8f;
-    scene.hyperboloids.back().halfHeight = 1.1f;
-    scene.hyperboloids.back().material = Material(Material::METAL, glm::vec3(0.22f, 0.68f, 0.48f), 0.13f, 0.0f, 1.5f);
-
-    scene.ellipticParaboloids.emplace_back();
-    scene.ellipticParaboloids.back().position = glm::vec3(-4.2f, 1.2f, -11.0f);
-    scene.ellipticParaboloids.back().radii = glm::vec2(0.85f, 0.55f);
-    scene.ellipticParaboloids.back().height = 1.5f;
-    scene.ellipticParaboloids.back().material = Material(Material::DIFFUSE, glm::vec3(0.88f, 0.60f, 0.15f), 0.0f, 0.0f, 1.5f);
-
-    scene.hyperboloidsTwoSheets.emplace_back();
-    scene.hyperboloidsTwoSheets.back().position = glm::vec3(4.2f, 2.2f, -11.0f);
-    scene.hyperboloidsTwoSheets.back().radii = glm::vec2(0.55f, 0.75f);
-    scene.hyperboloidsTwoSheets.back().verticalRadius = 0.7f;
-    scene.hyperboloidsTwoSheets.back().halfHeight = 1.45f;
-    scene.hyperboloidsTwoSheets.back().material = Material(Material::METAL, glm::vec3(0.66f, 0.28f, 0.72f), 0.15f, 0.0f, 1.5f);
-
-    scene.disks.emplace_back();
-    scene.disks.back().position = glm::vec3(-5.0f, 3.7f, -6.2f);
-    scene.disks.back().normal = glm::vec3(0.0f, 0.0f, 1.0f);
-    scene.disks.back().radius = 0.8f;
-    scene.disks.back().material = Material(Material::METAL, glm::vec3(0.78f, 0.20f, 0.14f), 0.15f, 0.0f, 1.5f);
-
-    scene.rectangles.emplace_back();
-    scene.rectangles.back().position = glm::vec3(5.0f, 3.7f, -6.2f);
-    scene.rectangles.back().normal = glm::vec3(0.0f, 0.0f, 1.0f);
-    scene.rectangles.back().halfSize = glm::vec2(0.95f, 0.65f);
-    scene.rectangles.back().material = Material(Material::METAL, glm::vec3(0.16f, 0.42f, 0.82f), 0.12f, 0.0f, 1.5f);
-
-    scene.prisms.emplace_back();
-    scene.prisms.back().position = glm::vec3(-2.2f, 1.0f, -13.0f);
-    scene.prisms.back().radius = 0.8f;
-    scene.prisms.back().height = 2.0f;
-    scene.prisms.back().sides = 6;
-    scene.prisms.back().material = Material(Material::METAL, glm::vec3(0.18f, 0.66f, 0.72f), 0.16f, 0.0f, 1.5f);
-
-    scene.pyramids.emplace_back();
-    scene.pyramids.back().position = glm::vec3(2.2f, 1.0f, -13.0f);
-    scene.pyramids.back().radius = 0.9f;
-    scene.pyramids.back().height = 2.0f;
-    scene.pyramids.back().sides = 4;
-    scene.pyramids.back().material = Material(Material::DIFFUSE, glm::vec3(0.78f, 0.52f, 0.16f), 0.0f, 0.0f, 1.5f);
-
-    scene.coneFrustums.emplace_back();
-    scene.coneFrustums.back().position = glm::vec3(-5.0f, 1.0f, -14.5f);
-    scene.coneFrustums.back().bottomRadius = 0.9f;
-    scene.coneFrustums.back().topRadius = 0.45f;
-    scene.coneFrustums.back().height = 2.0f;
-    scene.coneFrustums.back().material = Material(Material::METAL, glm::vec3(0.74f, 0.28f, 0.16f), 0.16f, 0.0f, 1.5f);
-
-    scene.truncatedPrisms.emplace_back();
-    scene.truncatedPrisms.back().position = glm::vec3(5.0f, 1.0f, -14.5f);
-    scene.truncatedPrisms.back().bottomRadius = 0.9f;
-    scene.truncatedPrisms.back().topRadius = 0.55f;
-    scene.truncatedPrisms.back().height = 2.0f;
-    scene.truncatedPrisms.back().sides = 5;
-    scene.truncatedPrisms.back().material = Material(Material::METAL, glm::vec3(0.18f, 0.58f, 0.76f), 0.14f, 0.0f, 1.5f);
-
-    scene.roundedBoxes.emplace_back();
-    scene.roundedBoxes.back().position = glm::vec3(0.0f, 0.9f, -16.5f);
-    scene.roundedBoxes.back().size = glm::vec3(1.6f, 1.6f, 1.6f);
-    scene.roundedBoxes.back().cornerRadius = 0.28f;
-    scene.roundedBoxes.back().material = Material(Material::DIFFUSE, glm::vec3(0.78f, 0.24f, 0.38f), 0.0f, 0.0f, 1.5f);
+    scene.primitives.emplace_back(Sphere{at(glm::vec3(-3.0f, 1.1f, 0.0f)), 1.1f, red});
+    scene.primitives.emplace_back(Sphere{at(glm::vec3(0.0f, 1.05f, -0.25f)), 1.05f, blueMetal});
+    scene.primitives.emplace_back(Box{at(glm::vec3(3.0f, 0.95f, 0.0f)), glm::vec3(1.8f, 1.9f, 1.8f), ivory});
+    scene.primitives.emplace_back(Cylinder{at(glm::vec3(0.0f, 1.2f, -3.3f)), 0.75f, 2.4f, gold});
+    scene.primitives.emplace_back(Cone{at(glm::vec3(4.9f, 1.4f, -3.1f)), 0.9f, 2.8f,
+        Material(Material::DIFFUSE, glm::vec3(0.72f, 0.20f, 0.72f), 0.0f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Capsule{at(glm::vec3(-5.2f, 1.4f, -3.1f)), 0.65f, 2.8f,
+        Material(Material::METAL, glm::vec3(0.12f, 0.68f, 0.72f), 0.18f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Torus{at(glm::vec3(0.0f, 1.1f, -5.7f)), 1.0f, 0.32f,
+        Material(Material::METAL, glm::vec3(0.82f, 0.48f, 0.12f), 0.12f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Paraboloid{at(glm::vec3(4.2f, 1.0f, -5.7f)), 0.85f, 2.0f,
+        Material(Material::DIFFUSE, glm::vec3(0.86f, 0.52f, 0.16f), 0.0f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Ellipsoid{at(glm::vec3(-4.2f, 1.0f, -5.7f)), glm::vec3(1.0f, 0.7f, 0.55f),
+        Material(Material::METAL, glm::vec3(0.24f, 0.58f, 0.82f), 0.16f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(HyperbolicParaboloid{at(glm::vec3(-2.0f, 3.0f, -8.0f)), glm::vec2(0.9f, 0.9f), 0.9f,
+        Material(Material::METAL, glm::vec3(0.78f, 0.32f, 0.16f), 0.14f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Hyperboloid{at(glm::vec3(2.0f, 2.0f, -8.0f)), glm::vec2(0.65f, 0.65f), 0.8f, 1.1f,
+        Material(Material::METAL, glm::vec3(0.22f, 0.68f, 0.48f), 0.13f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(EllipticParaboloid{at(glm::vec3(-4.2f, 1.2f, -11.0f)), glm::vec2(0.85f, 0.55f), 1.5f,
+        Material(Material::DIFFUSE, glm::vec3(0.88f, 0.60f, 0.15f), 0.0f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(HyperboloidTwoSheets{at(glm::vec3(4.2f, 2.2f, -11.0f)), glm::vec2(0.55f, 0.75f), 0.7f, 1.45f,
+        Material(Material::METAL, glm::vec3(0.66f, 0.28f, 0.72f), 0.15f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Disk{at(glm::vec3(-5.0f, 3.7f, -6.2f)), glm::vec3(0.0f, 0.0f, 1.0f), 0.8f,
+        Material(Material::METAL, glm::vec3(0.78f, 0.20f, 0.14f), 0.15f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Rectangle{at(glm::vec3(5.0f, 3.7f, -6.2f)), glm::vec3(0.0f, 0.0f, 1.0f), glm::vec2(0.95f, 0.65f),
+        Material(Material::METAL, glm::vec3(0.16f, 0.42f, 0.82f), 0.12f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Prism{at(glm::vec3(-2.2f, 1.0f, -13.0f)), 0.8f, 2.0f, 6,
+        Material(Material::METAL, glm::vec3(0.18f, 0.66f, 0.72f), 0.16f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Pyramid{at(glm::vec3(2.2f, 1.0f, -13.0f)), 0.9f, 2.0f, 4,
+        Material(Material::DIFFUSE, glm::vec3(0.78f, 0.52f, 0.16f), 0.0f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(ConeFrustum{at(glm::vec3(-5.0f, 1.0f, -14.5f)), 0.9f, 0.45f, 2.0f,
+        Material(Material::METAL, glm::vec3(0.74f, 0.28f, 0.16f), 0.16f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(TruncatedPrism{at(glm::vec3(5.0f, 1.0f, -14.5f)), 0.9f, 0.55f, 2.0f, 5,
+        Material(Material::METAL, glm::vec3(0.18f, 0.58f, 0.76f), 0.14f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(RoundedBox{at(glm::vec3(0.0f, 0.9f, -16.5f)), glm::vec3(1.6f, 1.6f, 1.6f), 0.28f,
+        Material(Material::DIFFUSE, glm::vec3(0.78f, 0.24f, 0.38f), 0.0f, 0.0f, 1.5f)});
 
     Triangle triangle;
     triangle.v0 = glm::vec3(-4.0f, 0.03f, -3.4f);
@@ -352,8 +267,8 @@ Scene primitiveShowcase() {
     triangle.material = Material(Material::DIFFUSE, glm::vec3(0.18f, 0.72f, 0.32f), 0.0f, 0.0f, 1.5f);
     scene.triangles.push_back(triangle);
 
-    scene.boxes.emplace_back(glm::vec3(0.0f, 5.5f, -1.0f), glm::vec3(2.0f, 0.08f, 1.0f),
-        Material(Material::DIFFUSE, glm::vec3(1.0f, 0.88f, 0.68f), 0.0f, 20.0f, 1.5f));
+    scene.primitives.emplace_back(Box{at(glm::vec3(0.0f, 5.5f, -1.0f)), glm::vec3(2.0f, 0.08f, 1.0f),
+        Material(Material::DIFFUSE, glm::vec3(1.0f, 0.88f, 0.68f), 0.0f, 20.0f, 1.5f)});
     scene.camera.position = glm::vec3(0.0f, 3.2f, 11.5f);
     scene.camera.yaw = -90.0f;
     scene.camera.pitch = -11.0f;

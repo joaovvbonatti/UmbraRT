@@ -12,8 +12,27 @@ add_executable(UmbraRT
         src/platform/Input.h src/platform/Input.cpp
         src/platform/Window.h src/platform/Window.cpp
         src/scene/Scene.h src/scene/Scene.cpp
+        src/scene/primitives/Transform.h
+        src/scene/primitives/Primitive.h
         src/scene/primitives/Sphere.h
         src/scene/primitives/Box.h
+        src/scene/primitives/Cylinder.h
+        src/scene/primitives/Cone.h
+        src/scene/primitives/Capsule.h
+        src/scene/primitives/Torus.h
+        src/scene/primitives/Paraboloid.h
+        src/scene/primitives/Ellipsoid.h
+        src/scene/primitives/HyperbolicParaboloid.h
+        src/scene/primitives/Hyperboloid.h
+        src/scene/primitives/EllipticParaboloid.h
+        src/scene/primitives/HyperboloidTwoSheets.h
+        src/scene/primitives/Prism.h
+        src/scene/primitives/Pyramid.h
+        src/scene/primitives/ConeFrustum.h
+        src/scene/primitives/TruncatedPrism.h
+        src/scene/primitives/RoundedBox.h
+        src/scene/primitives/Disk.h
+        src/scene/primitives/Rectangle.h
         src/scene/primitives/Plane.h
         src/scene/material/Material.h
         src/scene/model/Vertex.h

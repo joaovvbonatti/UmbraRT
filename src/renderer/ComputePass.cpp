@@ -7,6 +7,8 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -39,24 +41,35 @@ std::string programLog(GLuint program) {
     return {log.data(), static_cast<size_t>(written)};
 }
 
-struct GpuSphere {
-    glm::vec4 positionRadius;
-    glm::vec4 albedoEmission;
-    glm::vec4 materialProperties;
+// One GPU record for every bounded primitive (spheres, boxes and the
+// parametric shapes). params0/params1 are repurposed per kind; the kind
+// itself travels in materialProperties.w. Values MUST match the PRIM_*
+// constants in shaders/compute.comp.
+enum class PrimitiveKind : int {
+    Sphere = 0,
+    Box = 1,
+    Cylinder = 2,
+    Cone = 3,
+    Capsule = 4,
+    Torus = 5,
+    Paraboloid = 6,
+    Ellipsoid = 7,
+    HyperbolicParaboloid = 8,
+    Hyperboloid = 9,
+    EllipticParaboloid = 10,
+    HyperboloidTwoSheets = 11,
+    Prism = 12,
+    Pyramid = 13,
+    ConeFrustum = 14,
+    TruncatedPrism = 15,
+    RoundedBox = 16,
 };
 
-struct GpuBox {
-    glm::vec4 min;
-    glm::vec4 max;
+struct GpuPrimitiveShape {
+    glm::vec4 params0;
+    glm::vec4 params1;
     glm::vec4 albedoEmission;
-    glm::vec4 materialProperties;
-};
-
-struct GpuCylinder {
-    glm::vec4 positionRadius;
-    glm::vec4 dimensions; // height in x
-    glm::vec4 albedoEmission;
-    glm::vec4 materialProperties;
+    glm::vec4 materialProperties; // w = PrimitiveKind
 };
 
 struct GpuPlane {
@@ -81,12 +94,163 @@ struct GpuTriangle {
 };
 
 struct GpuEmitterRef {
-    glm::ivec4 data; // type, primitive index, unused, unused
+    glm::ivec4 data; // x = index into the primitive buffer, rest unused
 };
 
 struct GpuBVHPrimitive {
     glm::ivec4 data; // type, primitive index, unused, unused
 };
+
+GpuPrimitiveShape makeShape(const glm::vec4& params0, const glm::vec4& params1,
+                            const Material& material, PrimitiveKind kind) {
+    return {params0, params1,
+            glm::vec4(material.albedo, material.emission),
+            glm::vec4(static_cast<float>(material.type), material.roughness, material.ior,
+                      static_cast<float>(kind))};
+}
+
+GpuPrimitiveShape toGpu(const Sphere& sphere) {
+    return makeShape(glm::vec4(sphere.transform.position, sphere.radius), glm::vec4(0.0f),
+                     sphere.material, PrimitiveKind::Sphere);
+}
+
+GpuPrimitiveShape toGpu(const Box& box) {
+    const glm::vec3 halfSize = box.size * 0.5f;
+    return makeShape(glm::vec4(box.transform.position - halfSize, 0.0f),
+                     glm::vec4(box.transform.position + halfSize, 0.0f),
+                     box.material, PrimitiveKind::Box);
+}
+
+GpuPrimitiveShape toGpu(const Cylinder& cylinder) {
+    return makeShape(glm::vec4(cylinder.transform.position, cylinder.radius),
+                     glm::vec4(cylinder.height, 0, 0, 0), cylinder.material, PrimitiveKind::Cylinder);
+}
+
+GpuPrimitiveShape toGpu(const Cone& cone) {
+    return makeShape(glm::vec4(cone.transform.position, cone.radius),
+                     glm::vec4(cone.height, 0, 0, 0), cone.material, PrimitiveKind::Cone);
+}
+
+GpuPrimitiveShape toGpu(const Capsule& capsule) {
+    return makeShape(glm::vec4(capsule.transform.position, capsule.radius),
+                     glm::vec4(capsule.height, 0, 0, 0), capsule.material, PrimitiveKind::Capsule);
+}
+
+GpuPrimitiveShape toGpu(const Torus& torus) {
+    return makeShape(glm::vec4(torus.transform.position, torus.majorRadius),
+                     glm::vec4(torus.minorRadius, 0, 0, 0), torus.material, PrimitiveKind::Torus);
+}
+
+GpuPrimitiveShape toGpu(const Paraboloid& paraboloid) {
+    return makeShape(glm::vec4(paraboloid.transform.position, paraboloid.baseRadius),
+                     glm::vec4(paraboloid.height, 0, 0, 0), paraboloid.material, PrimitiveKind::Paraboloid);
+}
+
+GpuPrimitiveShape toGpu(const Ellipsoid& ellipsoid) {
+    return makeShape(glm::vec4(ellipsoid.transform.position, 0.0f),
+                     glm::vec4(ellipsoid.radii, 0.0f), ellipsoid.material, PrimitiveKind::Ellipsoid);
+}
+
+GpuPrimitiveShape toGpu(const HyperbolicParaboloid& saddle) {
+    return makeShape(glm::vec4(saddle.transform.position, 0.0f),
+                     glm::vec4(saddle.footprint.x, saddle.footprint.y, saddle.height, 0.0f),
+                     saddle.material, PrimitiveKind::HyperbolicParaboloid);
+}
+
+GpuPrimitiveShape toGpu(const Hyperboloid& hyperboloid) {
+    return makeShape(glm::vec4(hyperboloid.transform.position, hyperboloid.radii.x),
+                     glm::vec4(hyperboloid.radii.y, hyperboloid.verticalRadius, hyperboloid.halfHeight, 0.0f),
+                     hyperboloid.material, PrimitiveKind::Hyperboloid);
+}
+
+GpuPrimitiveShape toGpu(const EllipticParaboloid& paraboloid) {
+    return makeShape(glm::vec4(paraboloid.transform.position, 0.0f),
+                     glm::vec4(paraboloid.radii.x, paraboloid.radii.y, paraboloid.height, 0.0f),
+                     paraboloid.material, PrimitiveKind::EllipticParaboloid);
+}
+
+GpuPrimitiveShape toGpu(const HyperboloidTwoSheets& hyperboloid) {
+    return makeShape(glm::vec4(hyperboloid.transform.position, hyperboloid.radii.x),
+                     glm::vec4(hyperboloid.radii.y, hyperboloid.verticalRadius, hyperboloid.halfHeight, 0.0f),
+                     hyperboloid.material, PrimitiveKind::HyperboloidTwoSheets);
+}
+
+GpuPrimitiveShape toGpu(const Prism& prism) {
+    return makeShape(glm::vec4(prism.transform.position, prism.radius),
+                     glm::vec4(prism.height, static_cast<float>(prism.sides), prism.radius, 0),
+                     prism.material, PrimitiveKind::Prism);
+}
+
+GpuPrimitiveShape toGpu(const Pyramid& pyramid) {
+    return makeShape(glm::vec4(pyramid.transform.position, pyramid.radius),
+                     glm::vec4(pyramid.height, static_cast<float>(pyramid.sides), 0, 0),
+                     pyramid.material, PrimitiveKind::Pyramid);
+}
+
+GpuPrimitiveShape toGpu(const ConeFrustum& frustum) {
+    return makeShape(glm::vec4(frustum.transform.position, frustum.bottomRadius),
+                     glm::vec4(frustum.height, frustum.topRadius, 0, 0),
+                     frustum.material, PrimitiveKind::ConeFrustum);
+}
+
+GpuPrimitiveShape toGpu(const TruncatedPrism& prism) {
+    return makeShape(glm::vec4(prism.transform.position, prism.bottomRadius),
+                     glm::vec4(prism.height, static_cast<float>(prism.sides), prism.topRadius, 0),
+                     prism.material, PrimitiveKind::TruncatedPrism);
+}
+
+GpuPrimitiveShape toGpu(const RoundedBox& box) {
+    return makeShape(glm::vec4(box.transform.position, box.cornerRadius),
+                     glm::vec4(box.size, 0.0f), box.material, PrimitiveKind::RoundedBox);
+}
+
+GpuPlane toGpuPlane(const Plane& plane) {
+    return {glm::vec4(plane.transform.position, 0.0f), glm::vec4(plane.normal, 0.0f),
+            glm::vec4(plane.material.albedo, plane.material.emission),
+            glm::vec4(plane.material.type, plane.material.roughness, plane.material.ior, 0.0f),
+            glm::vec4(plane.checkerMaterial.albedo, plane.checkerMaterial.emission),
+            glm::vec4(plane.checkerMaterial.type, plane.checkerMaterial.roughness, plane.checkerMaterial.ior,
+                      plane.checkerEnabled ? plane.checkerScale : 0.0f),
+            glm::vec4(0.0f)};
+}
+
+GpuPlane toGpuPlane(const Disk& disk) {
+    return {glm::vec4(disk.transform.position, 0.0f), glm::vec4(disk.normal, 0.0f),
+            glm::vec4(disk.material.albedo, disk.material.emission),
+            glm::vec4(disk.material.type, disk.material.roughness, disk.material.ior, 0.0f),
+            glm::vec4(1.0f), glm::vec4(0.0f), glm::vec4(1.0f, disk.radius, 0.0f, 0.0f)};
+}
+
+GpuPlane toGpuPlane(const Rectangle& rectangle) {
+    return {glm::vec4(rectangle.transform.position, 0.0f), glm::vec4(rectangle.normal, 0.0f),
+            glm::vec4(rectangle.material.albedo, rectangle.material.emission),
+            glm::vec4(rectangle.material.type, rectangle.material.roughness, rectangle.material.ior, 0.0f),
+            glm::vec4(1.0f), glm::vec4(0.0f), glm::vec4(2.0f, rectangle.halfSize, 0.0f)};
+}
+
+struct UploadState {
+    std::vector<GpuPrimitiveShape> shapes;
+    std::vector<BVHPrimitiveInput> bvhInputs;
+    std::vector<GpuEmitterRef> emitters;
+};
+
+// Appends every primitive of type T (in scene order) to the unified buffer,
+// recording its GPU index for the BVH (and, for spheres/boxes, for emitters).
+template<typename T>
+void appendPrimitives(const Scene& scene, UploadState& state) {
+    for (const Primitive& primitive : scene.primitives) {
+        const T* item = std::get_if<T>(&primitive);
+        if (!item)
+            continue;
+        const uint32_t index = static_cast<uint32_t>(state.shapes.size());
+        state.shapes.push_back(toGpu(*item));
+        state.bvhInputs.push_back({item->getAABB(), GpuPrimitiveKind::Primitive, index});
+        if constexpr (std::is_same_v<T, Sphere> || std::is_same_v<T, Box>) {
+            if (item->material.emission > 0.0f)
+                state.emitters.push_back({glm::ivec4(static_cast<int>(index), 0, 0, 0)});
+        }
+    }
+}
 
 template<typename T>
 void uploadBuffer(GLuint buffer, GLuint binding, const std::vector<T>& values) {
@@ -101,7 +265,7 @@ void uploadBuffer(GLuint buffer, GLuint binding, const std::vector<T>& values) {
 }
 
 ComputePass::ComputePass() {
-    glGenBuffers(8, sceneBuffers);
+    glGenBuffers(BufferCount, sceneBuffers);
     const std::string source = readFile("shaders/compute.comp");
     const GLuint shader = glCreateShader(GL_COMPUTE_SHADER);
     const char* sourceText = source.c_str();
@@ -131,12 +295,7 @@ ComputePass::ComputePass() {
     }
 
     static constexpr const char* uniformNames[UniformCount] = {
-        "uResolution", "uSphereCount", "uBoxCount", "uCylinderCount", "uConeCount", "uCapsuleCount", "uTorusCount",
-        "uParaboloidCount", "uEllipsoidCount", "uPlaneCount", "uTriangleCount",
-        "uHyperbolicParaboloidCount", "uHyperboloidCount", "uEllipticParaboloidCount", "uHyperboloidTwoSheetsCount",
-        "uPrismCount", "uPyramidCount",
-        "uConeFrustumCount", "uTruncatedPrismCount",
-        "uRoundedBoxCount",
+        "uResolution", "uPrimitiveCount", "uPlaneCount", "uTriangleCount",
         "uBVHNodeCount", "uEmitterCount", "uUseBVH", "uFrame", "uSampleCount",
         "uMaxSampleLuminance", "uCameraPosition", "uCameraForward", "uCameraRight",
         "uCameraUp", "uCameraScale", "uSkyColor", "uSkyHorizon", "uSkyIntensity",
@@ -152,7 +311,7 @@ ComputePass::~ComputePass() {
     glDeleteTextures(2, accumulationTextures);
     if (displayTexture != 0)
         glDeleteTextures(1, &displayTexture);
-    glDeleteBuffers(8, sceneBuffers);
+    glDeleteBuffers(BufferCount, sceneBuffers);
 }
 
 void ComputePass::setUseBVH(bool enabled) {
@@ -184,157 +343,57 @@ void ComputePass::setMaxPathDepth(int depth) {
 }
 
 void ComputePass::uploadScene(const Scene& scene) {
-    bvh.build(scene);
-    std::vector<GpuSphere> spheres;
-    spheres.reserve(scene.spheres.size());
-    for (const Sphere& sphere : scene.spheres) {
-        spheres.push_back({glm::vec4(sphere.position, sphere.radius),
-            glm::vec4(sphere.material.albedo, sphere.material.emission),
-            glm::vec4(sphere.material.type, sphere.material.roughness, sphere.material.ior, 0.0f)});
-    }
-
-    std::vector<GpuBox> boxes;
-    boxes.reserve(scene.boxes.size());
-    for (const Box& box : scene.boxes) {
-        const glm::vec3 halfSize = box.size * 0.5f;
-        boxes.push_back({glm::vec4(box.position - halfSize, 0.0f),
-            glm::vec4(box.position + halfSize, 0.0f),
-            glm::vec4(box.material.albedo, box.material.emission),
-            glm::vec4(box.material.type, box.material.roughness, box.material.ior, 0.0f)});
-    }
-
-    std::vector<GpuCylinder> parametricShapes;
-    parametricShapes.reserve(scene.cylinders.size() + scene.cones.size() + scene.capsules.size() + scene.tori.size());
-    for (const Cylinder& cylinder : scene.cylinders) {
-        parametricShapes.push_back({glm::vec4(cylinder.position, cylinder.radius), glm::vec4(cylinder.height, 0, 0, 0),
-            glm::vec4(cylinder.material.albedo, cylinder.material.emission),
-            glm::vec4(cylinder.material.type, cylinder.material.roughness, cylinder.material.ior, 0.0f)});
-    }
-    for (const Cone& cone : scene.cones) {
-        parametricShapes.push_back({glm::vec4(cone.position, cone.radius), glm::vec4(cone.height, 0, 0, 0),
-            glm::vec4(cone.material.albedo, cone.material.emission),
-            glm::vec4(cone.material.type, cone.material.roughness, cone.material.ior, 0.0f)});
-    }
-    for (const Capsule& capsule : scene.capsules) {
-        parametricShapes.push_back({glm::vec4(capsule.position, capsule.radius), glm::vec4(capsule.height, 0, 0, 0),
-            glm::vec4(capsule.material.albedo, capsule.material.emission),
-            glm::vec4(capsule.material.type, capsule.material.roughness, capsule.material.ior, 0.0f)});
-    }
-    for (const Torus& torus : scene.tori) {
-        parametricShapes.push_back({glm::vec4(torus.position, torus.majorRadius), glm::vec4(torus.minorRadius, 0, 0, 0),
-            glm::vec4(torus.material.albedo, torus.material.emission),
-            glm::vec4(torus.material.type, torus.material.roughness, torus.material.ior, 0.0f)});
-    }
-    for (const Paraboloid& paraboloid : scene.paraboloids) {
-        parametricShapes.push_back({glm::vec4(paraboloid.position, paraboloid.baseRadius), glm::vec4(paraboloid.height, 0, 0, 0),
-            glm::vec4(paraboloid.material.albedo, paraboloid.material.emission),
-            glm::vec4(paraboloid.material.type, paraboloid.material.roughness, paraboloid.material.ior, 0.0f)});
-    }
-    for (const Ellipsoid& ellipsoid : scene.ellipsoids) {
-        parametricShapes.push_back({glm::vec4(ellipsoid.position, 0.0f), glm::vec4(ellipsoid.radii, 0.0f),
-            glm::vec4(ellipsoid.material.albedo, ellipsoid.material.emission),
-            glm::vec4(ellipsoid.material.type, ellipsoid.material.roughness, ellipsoid.material.ior, 0.0f)});
-    }
-    for (const HyperbolicParaboloid& saddle : scene.hyperbolicParaboloids) {
-        parametricShapes.push_back({glm::vec4(saddle.position, 0.0f),
-            glm::vec4(saddle.footprint.x, saddle.footprint.y, saddle.height, 0.0f),
-            glm::vec4(saddle.material.albedo, saddle.material.emission),
-            glm::vec4(saddle.material.type, saddle.material.roughness, saddle.material.ior, 0.0f)});
-    }
-    for (const Hyperboloid& hyperboloid : scene.hyperboloids) {
-        parametricShapes.push_back({glm::vec4(hyperboloid.position, hyperboloid.radii.x),
-            glm::vec4(hyperboloid.radii.y, hyperboloid.verticalRadius, hyperboloid.halfHeight, 0.0f),
-            glm::vec4(hyperboloid.material.albedo, hyperboloid.material.emission),
-            glm::vec4(hyperboloid.material.type, hyperboloid.material.roughness, hyperboloid.material.ior, 0.0f)});
-    }
-    for (const EllipticParaboloid& paraboloid : scene.ellipticParaboloids) {
-        parametricShapes.push_back({glm::vec4(paraboloid.position, 0.0f),
-            glm::vec4(paraboloid.radii.x, paraboloid.radii.y, paraboloid.height, 0.0f),
-            glm::vec4(paraboloid.material.albedo, paraboloid.material.emission),
-            glm::vec4(paraboloid.material.type, paraboloid.material.roughness, paraboloid.material.ior, 0.0f)});
-    }
-    for (const HyperboloidTwoSheets& hyperboloid : scene.hyperboloidsTwoSheets) {
-        parametricShapes.push_back({glm::vec4(hyperboloid.position, hyperboloid.radii.x),
-            glm::vec4(hyperboloid.radii.y, hyperboloid.verticalRadius, hyperboloid.halfHeight, 0.0f),
-            glm::vec4(hyperboloid.material.albedo, hyperboloid.material.emission),
-            glm::vec4(hyperboloid.material.type, hyperboloid.material.roughness, hyperboloid.material.ior, 0.0f)});
-    }
-    for (const Prism& prism : scene.prisms) {
-        parametricShapes.push_back({glm::vec4(prism.position, prism.radius), glm::vec4(prism.height, static_cast<float>(prism.sides), prism.radius, 0),
-            glm::vec4(prism.material.albedo, prism.material.emission),
-            glm::vec4(prism.material.type, prism.material.roughness, prism.material.ior, 0.0f)});
-    }
-    for (const Pyramid& pyramid : scene.pyramids) {
-        parametricShapes.push_back({glm::vec4(pyramid.position, pyramid.radius), glm::vec4(pyramid.height, static_cast<float>(pyramid.sides), 0, 0),
-            glm::vec4(pyramid.material.albedo, pyramid.material.emission),
-            glm::vec4(pyramid.material.type, pyramid.material.roughness, pyramid.material.ior, 0.0f)});
-    }
-    for (const ConeFrustum& frustum : scene.coneFrustums) {
-        parametricShapes.push_back({glm::vec4(frustum.position, frustum.bottomRadius), glm::vec4(frustum.height, frustum.topRadius, 0, 0),
-            glm::vec4(frustum.material.albedo, frustum.material.emission),
-            glm::vec4(frustum.material.type, frustum.material.roughness, frustum.material.ior, 0.0f)});
-    }
-    for (const TruncatedPrism& prism : scene.truncatedPrisms) {
-        parametricShapes.push_back({glm::vec4(prism.position, prism.bottomRadius),
-            glm::vec4(prism.height, static_cast<float>(prism.sides), prism.topRadius, 0),
-            glm::vec4(prism.material.albedo, prism.material.emission),
-            glm::vec4(prism.material.type, prism.material.roughness, prism.material.ior, 0.0f)});
-    }
-    for (const RoundedBox& box : scene.roundedBoxes) {
-        parametricShapes.push_back({glm::vec4(box.position, box.cornerRadius), glm::vec4(box.size, 0.0f),
-            glm::vec4(box.material.albedo, box.material.emission),
-            glm::vec4(box.material.type, box.material.roughness, box.material.ior, 0.0f)});
-    }
+    UploadState state;
+    // Emitted grouped by kind (enum order), scene order preserved within a kind.
+    appendPrimitives<Sphere>(scene, state);
+    appendPrimitives<Box>(scene, state);
+    appendPrimitives<Cylinder>(scene, state);
+    appendPrimitives<Cone>(scene, state);
+    appendPrimitives<Capsule>(scene, state);
+    appendPrimitives<Torus>(scene, state);
+    appendPrimitives<Paraboloid>(scene, state);
+    appendPrimitives<Ellipsoid>(scene, state);
+    appendPrimitives<HyperbolicParaboloid>(scene, state);
+    appendPrimitives<Hyperboloid>(scene, state);
+    appendPrimitives<EllipticParaboloid>(scene, state);
+    appendPrimitives<HyperboloidTwoSheets>(scene, state);
+    appendPrimitives<Prism>(scene, state);
+    appendPrimitives<Pyramid>(scene, state);
+    appendPrimitives<ConeFrustum>(scene, state);
+    appendPrimitives<TruncatedPrism>(scene, state);
+    appendPrimitives<RoundedBox>(scene, state);
 
     std::vector<GpuPlane> planes;
-    planes.reserve(scene.planes.size() + scene.disks.size() + scene.rectangles.size());
-    for (const Plane& plane : scene.planes) {
-        planes.push_back({glm::vec4(plane.point, 0.0f), glm::vec4(plane.normal, 0.0f),
-            glm::vec4(plane.material.albedo, plane.material.emission),
-            glm::vec4(plane.material.type, plane.material.roughness, plane.material.ior, 0.0f),
-            glm::vec4(plane.checkerMaterial.albedo, plane.checkerMaterial.emission),
-            glm::vec4(plane.checkerMaterial.type, plane.checkerMaterial.roughness, plane.checkerMaterial.ior,
-                      plane.checkerEnabled ? plane.checkerScale : 0.0f), glm::vec4(0.0f)});
-    }
-    for (const Disk& disk : scene.disks) {
-        planes.push_back({glm::vec4(disk.position, 0.0f), glm::vec4(disk.normal, 0.0f),
-            glm::vec4(disk.material.albedo, disk.material.emission),
-            glm::vec4(disk.material.type, disk.material.roughness, disk.material.ior, 0.0f),
-            glm::vec4(1.0f), glm::vec4(0.0f), glm::vec4(1.0f, disk.radius, 0.0f, 0.0f)});
-    }
-    for (const Rectangle& rectangle : scene.rectangles) {
-        planes.push_back({glm::vec4(rectangle.position, 0.0f), glm::vec4(rectangle.normal, 0.0f),
-            glm::vec4(rectangle.material.albedo, rectangle.material.emission),
-            glm::vec4(rectangle.material.type, rectangle.material.roughness, rectangle.material.ior, 0.0f),
-            glm::vec4(1.0f), glm::vec4(0.0f), glm::vec4(2.0f, rectangle.halfSize, 0.0f)});
+    for (const Primitive& primitive : scene.primitives) {
+        std::visit([&](const auto& item) {
+            using T = std::decay_t<decltype(item)>;
+            if constexpr (std::is_same_v<T, Plane> || std::is_same_v<T, Disk> || std::is_same_v<T, Rectangle>)
+                planes.push_back(toGpuPlane(item));
+        }, primitive);
     }
 
     std::vector<GpuTriangle> triangles;
     triangles.reserve(scene.triangles.size());
-    for (const Triangle& triangle : scene.triangles) {
+    for (uint32_t i = 0; i < scene.triangles.size(); ++i) {
+        const Triangle& triangle = scene.triangles[i];
         triangles.push_back({glm::vec4(triangle.v0, 1.0f), glm::vec4(triangle.v1, 1.0f),
             glm::vec4(triangle.v2, 1.0f), glm::vec4(triangle.n0, 0.0f),
             glm::vec4(triangle.n1, 0.0f), glm::vec4(triangle.n2, 0.0f),
             glm::vec4(triangle.material.albedo, triangle.material.emission),
             glm::vec4(triangle.material.type, triangle.material.roughness, triangle.material.ior, 0.0f)});
+        state.bvhInputs.push_back({triangle.getAABB(), GpuPrimitiveKind::Triangle, i});
     }
 
-    std::vector<GpuEmitterRef> emitters;
-    emitters.reserve(scene.spheres.size() + scene.boxes.size());
-    for (size_t i = 0; i < scene.spheres.size(); ++i) {
-        if (scene.spheres[i].material.emission > 0.0f)
-            emitters.push_back({glm::ivec4(0, static_cast<int>(i), 0, 0)});
-    }
-    for (size_t i = 0; i < scene.boxes.size(); ++i) {
-        if (scene.boxes[i].material.emission > 0.0f)
-            emitters.push_back({glm::ivec4(1, static_cast<int>(i), 0, 0)});
-    }
+    bvh.build(state.bvhInputs);
+    primitiveCount = static_cast<int>(state.shapes.size());
+    planeCount = static_cast<int>(planes.size());
+    triangleCount = static_cast<int>(triangles.size());
+    emitterCount = static_cast<int>(state.emitters.size());
 
-    uploadBuffer(sceneBuffers[0], 0, spheres);
-    uploadBuffer(sceneBuffers[1], 1, boxes);
-    uploadBuffer(sceneBuffers[2], 2, planes);
-    uploadBuffer(sceneBuffers[3], 3, triangles);
-    uploadBuffer(sceneBuffers[7], 7, parametricShapes);
+    uploadBuffer(sceneBuffers[BufferPrimitives], BufferPrimitives, state.shapes);
+    uploadBuffer(sceneBuffers[BufferPlanes], BufferPlanes, planes);
+    uploadBuffer(sceneBuffers[BufferTriangles], BufferTriangles, triangles);
+
     std::vector<LinearBVHPrimitive> bvhPrimitives;
     const std::vector<LinearBVHNode> linearBVH = bvh.linearize(bvhPrimitives);
     std::vector<GpuBVHPrimitive> gpuBVHPrimitives;
@@ -342,11 +401,9 @@ void ComputePass::uploadScene(const Scene& scene) {
     for (const LinearBVHPrimitive& primitive : bvhPrimitives)
         gpuBVHPrimitives.push_back({glm::ivec4(primitive.type, primitive.index, 0, 0)});
     bvhNodeCount = static_cast<int>(linearBVH.size());
-    uploadBuffer(sceneBuffers[4], 4, linearBVH);
-    uploadBuffer(sceneBuffers[5], 5, emitters);
-    uploadBuffer(sceneBuffers[6], 6, gpuBVHPrimitives);
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, sceneBuffers[6]);
-    emitterCount = static_cast<int>(emitters.size());
+    uploadBuffer(sceneBuffers[BufferBVHNodes], BufferBVHNodes, linearBVH);
+    uploadBuffer(sceneBuffers[BufferEmitters], BufferEmitters, state.emitters);
+    uploadBuffer(sceneBuffers[BufferBVHPrimitives], BufferBVHPrimitives, gpuBVHPrimitives);
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 }
 
@@ -415,25 +472,9 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glBindImageTexture(1, accumulationTextures[currentAccumulationIndex], 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
     glBindImageTexture(2, displayTexture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
     glUniform2i(uniformLocations[UResolution], width, height);
-    glUniform1i(uniformLocations[USphereCount], static_cast<GLint>(scene.spheres.size()));
-    glUniform1i(uniformLocations[UBoxCount], static_cast<GLint>(scene.boxes.size()));
-    glUniform1i(uniformLocations[UCylinderCount], static_cast<GLint>(scene.cylinders.size()));
-    glUniform1i(uniformLocations[UConeCount], static_cast<GLint>(scene.cones.size()));
-    glUniform1i(uniformLocations[UCapsuleCount], static_cast<GLint>(scene.capsules.size()));
-    glUniform1i(uniformLocations[UTorusCount], static_cast<GLint>(scene.tori.size()));
-    glUniform1i(uniformLocations[UParaboloidCount], static_cast<GLint>(scene.paraboloids.size()));
-    glUniform1i(uniformLocations[UEllipsoidCount], static_cast<GLint>(scene.ellipsoids.size()));
-    glUniform1i(uniformLocations[UHyperbolicParaboloidCount], static_cast<GLint>(scene.hyperbolicParaboloids.size()));
-    glUniform1i(uniformLocations[UHyperboloidCount], static_cast<GLint>(scene.hyperboloids.size()));
-    glUniform1i(uniformLocations[UEllipticParaboloidCount], static_cast<GLint>(scene.ellipticParaboloids.size()));
-    glUniform1i(uniformLocations[UHyperboloidTwoSheetsCount], static_cast<GLint>(scene.hyperboloidsTwoSheets.size()));
-    glUniform1i(uniformLocations[UPrismCount], static_cast<GLint>(scene.prisms.size()));
-    glUniform1i(uniformLocations[UPyramidCount], static_cast<GLint>(scene.pyramids.size()));
-    glUniform1i(uniformLocations[UConeFrustumCount], static_cast<GLint>(scene.coneFrustums.size()));
-    glUniform1i(uniformLocations[UTruncatedPrismCount], static_cast<GLint>(scene.truncatedPrisms.size()));
-    glUniform1i(uniformLocations[URoundedBoxCount], static_cast<GLint>(scene.roundedBoxes.size()));
-    glUniform1i(uniformLocations[UPlaneCount], static_cast<GLint>(scene.planes.size() + scene.disks.size() + scene.rectangles.size()));
-    glUniform1i(uniformLocations[UTriangleCount], static_cast<GLint>(scene.triangles.size()));
+    glUniform1i(uniformLocations[UPrimitiveCount], primitiveCount);
+    glUniform1i(uniformLocations[UPlaneCount], planeCount);
+    glUniform1i(uniformLocations[UTriangleCount], triangleCount);
     glUniform1i(uniformLocations[UBVHNodeCount], bvhNodeCount);
     glUniform1i(uniformLocations[UEmitterCount], emitterCount);
     glUniform1i(uniformLocations[UUseBVH], useBVH ? 1 : 0);

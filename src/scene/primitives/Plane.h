@@ -1,11 +1,12 @@
 #pragma once
 #include "scene/material/Material.h"
 #include "glm/vec3.hpp"
+#include "scene/primitives/Transform.h"
 
 class Plane {
 public:
-    glm::vec3 point;
-    glm::vec3 normal;
+    Transform transform{};
+    glm::vec3 normal{0.0f, 1.0f, 0.0f};
 
     Material material;
     bool checkerEnabled = false;

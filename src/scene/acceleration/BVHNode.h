@@ -5,29 +5,15 @@
 
 #include "AABB.h"
 
-enum class PrimitiveType : uint32_t {
-    Sphere,
-    Box,
-    Cylinder,
-    Cone,
-    Capsule,
-    Torus,
-    Paraboloid,
-    Ellipsoid,
-    HyperbolicParaboloid,
-    Hyperboloid,
-    EllipticParaboloid,
-    HyperboloidTwoSheets,
-    Prism,
-    Pyramid,
-    ConeFrustum,
-    TruncatedPrism,
-    RoundedBox,
-    Triangle
+// Which GPU buffer a BVH leaf reference points into. Resolved once during
+// scene upload (ComputePass), so the shader never recomputes offsets.
+enum class GpuPrimitiveKind : int {
+    Primitive = 0, // unified PrimitiveShape buffer (spheres, boxes, parametric)
+    Triangle = 1,  // dedicated Triangle buffer
 };
 
 struct PrimitiveRef {
-    PrimitiveType type;
+    GpuPrimitiveKind type;
     uint32_t index;
 };
 
