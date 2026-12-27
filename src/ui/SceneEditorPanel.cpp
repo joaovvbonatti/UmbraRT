@@ -5,6 +5,7 @@
 #include "glm/gtc/matrix_transform.hpp"
 #include "imgui.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cstddef>
 #include <string>
@@ -443,10 +444,25 @@ bool SceneEditorPanel::draw(Scene& scene) {
         changed |= ImGui::DragFloat("Sky intensity", &scene.skyIntensity, 0.01f);
     }
 
+    // Fog only affects the rendered image (geometry is untouched), so it
+    // resets accumulation via markRenderDirty() instead of a full re-upload.
+    bool fogChanged = false;
+    if (ImGui::CollapsingHeader("Fog", ImGuiTreeNodeFlags_DefaultOpen)) {
+        fogChanged |= ImGui::Checkbox("Enabled", &scene.fogEnabled);
+        if (scene.fogEnabled) {
+            fogChanged |= ImGui::ColorEdit3("Fog color", glm::value_ptr(scene.fogColor));
+            fogChanged |= ImGui::DragFloat("Start distance", &scene.fogStart, 0.1f, 0.0f, FLT_MAX);
+            fogChanged |= ImGui::DragFloat("End distance", &scene.fogEnd, 0.1f, 0.0f, FLT_MAX);
+        }
+    }
+    scene.fogEnd = std::max(scene.fogEnd, scene.fogStart + 0.01f);
+
     ImGui::End();
 
     if (changed)
         scene.markDirty();
+    else if (fogChanged)
+        scene.markRenderDirty();
 
     return changed;
 }

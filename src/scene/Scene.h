@@ -18,6 +18,14 @@ public:
     float skyIntensity = 1.0;
     glm::vec3 skyHorizon = glm::vec3(0.75, 0.85, 1.0);
 
+    // Simple (non-volumetric) distance fog, measured from the camera along
+    // the primary ray: geometry between fogStart and fogEnd blends into
+    // fogColor. Disabled by default so existing scenes are unchanged.
+    bool fogEnabled = false;
+    glm::vec3 fogColor = glm::vec3(0.75, 0.85, 1.0);
+    float fogStart = 10.0f;
+    float fogEnd = 60.0f;
+
     void markDirty() { dirty = true; geometryDirty = true; }
     void markRenderDirty() { dirty = true; }
     bool isDirty() const { return dirty; }
