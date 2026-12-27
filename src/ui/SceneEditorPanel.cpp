@@ -54,7 +54,9 @@ bool drawPlaneEditor(Plane& plane) {
     if (plane.checkerEnabled) {
         changed |= ImGui::DragFloat("Checker scale", &plane.checkerScale, 0.05f, 0.01f, FLT_MAX);
         ImGui::TextUnformatted("Alternate material");
+        ImGui::PushID("CheckerMaterial");
         changed |= drawMaterialEditor(plane.checkerMaterial);
+        ImGui::PopID();
     }
     return changed;
 }
