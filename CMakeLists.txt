@@ -108,6 +108,15 @@ set_property(TARGET UmbraRT APPEND PROPERTY LINK_DEPENDS
         ${CMAKE_SOURCE_DIR}/shaders/bloom_downsample.comp
         ${CMAKE_SOURCE_DIR}/shaders/bloom_upsample.comp
         ${CMAKE_SOURCE_DIR}/shaders/composite.comp
+        ${CMAKE_SOURCE_DIR}/shaders/trace/scene_data.glsl
+        ${CMAKE_SOURCE_DIR}/shaders/trace/sampler.glsl
+        ${CMAKE_SOURCE_DIR}/shaders/trace/intersect_analytic.glsl
+        ${CMAKE_SOURCE_DIR}/shaders/trace/intersect_parametric.glsl
+        ${CMAKE_SOURCE_DIR}/shaders/trace/intersect_poly_sdf.glsl
+        ${CMAKE_SOURCE_DIR}/shaders/trace/occlusion.glsl
+        ${CMAKE_SOURCE_DIR}/shaders/trace/traversal.glsl
+        ${CMAKE_SOURCE_DIR}/shaders/trace/emitters.glsl
+        ${CMAKE_SOURCE_DIR}/shaders/trace/lighting.glsl
 )
 
 target_sources(UmbraRT PRIVATE
