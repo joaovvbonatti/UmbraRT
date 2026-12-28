@@ -1,14 +1,17 @@
 #pragma once
 
+#include "renderer/GpuBuffer.h"
+#include "renderer/GpuTexture.h"
 #include "renderer/ShaderProgram.h"
 #include "glad/gl.h"
 #include "scene/acceleration/BVH.h"
 #include "scene/Scene.h"
 
+#include <array>
+
 class ComputePass {
 public:
     ComputePass();
-    ~ComputePass();
 
     ComputePass(const ComputePass&) = delete;
     ComputePass& operator=(const ComputePass&) = delete;
@@ -52,8 +55,8 @@ private:
 
     ShaderProgram program;
     GLint uniformLocations[UniformCount]{};
-    GLuint accumulationTextures[2]{};
-    GLuint sceneBuffers[BufferCount]{};
+    std::array<GpuTexture, 2> accumulationTextures;
+    std::array<GpuBuffer, BufferCount> sceneBuffers;
     BVH bvh;
     int bvhNodeCount = 0;
     int primitiveCount = 0;

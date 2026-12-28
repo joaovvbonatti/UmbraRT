@@ -221,20 +221,17 @@ void appendPrimitives(const Scene& scene, UploadState& state) {
 }
 
 template<typename T>
-void uploadBuffer(GLuint buffer, GLuint binding, const std::vector<T>& values) {
+void uploadBuffer(GpuBuffer& buffer, GLuint binding, const std::vector<T>& values) {
     const T empty{};
     const void* data = values.empty() ? static_cast<const void*>(&empty)
                                       : static_cast<const void*>(values.data());
     const size_t count = values.empty() ? 1 : values.size();
-    glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffer);
-    glBufferData(GL_SHADER_STORAGE_BUFFER, static_cast<GLsizeiptr>(count * sizeof(T)), data, GL_DYNAMIC_DRAW);
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, binding, buffer);
+    buffer.allocate(count * sizeof(T), data, binding);
 }
 }
 
 ComputePass::ComputePass()
     : program("shaders/compute.comp") {
-    glGenBuffers(BufferCount, sceneBuffers);
 
     static constexpr const char* uniformNames[UniformCount] = {
         "uResolution", "uPrimitiveCount", "uPlaneCount", "uTriangleCount",
@@ -245,11 +242,6 @@ ComputePass::ComputePass()
     };
     for (int i = 0; i < UniformCount; ++i)
         uniformLocations[i] = program.uniformLocation(uniformNames[i]);
-}
-
-ComputePass::~ComputePass() {
-    glDeleteTextures(2, accumulationTextures);
-    glDeleteBuffers(BufferCount, sceneBuffers);
 }
 
 void ComputePass::setUseBVH(bool enabled) {
@@ -357,28 +349,23 @@ void ComputePass::resize(int newWidth, int newHeight) {
     if (width == newWidth && height == newHeight)
         return;
 
-    if (accumulationTextures[0] != 0 || accumulationTextures[1] != 0)
-        glDeleteTextures(2, accumulationTextures);
+    // Allocate the replacement pair first; move-assigning it destroys the old one.
+    GpuTexture::Params params;
+    params.internalFormat = GL_RGBA32F;
+    std::array<GpuTexture, 2> replacement;
+    replacement[0] = GpuTexture(newWidth, newHeight, params);
+    replacement[1] = GpuTexture(newWidth, newHeight, params);
+    accumulationTextures = std::move(replacement);
 
     width = newWidth;
     height = newHeight;
-    glGenTextures(2, accumulationTextures);
-    for (GLuint texture : accumulationTextures) {
-        glBindTexture(GL_TEXTURE_2D, texture);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    }
-    glBindTexture(GL_TEXTURE_2D, 0);
     currentAccumulationIndex = 0;
     sampleCount = 0;
 }
 
 GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     if (newWidth <= 0 || newHeight <= 0)
-        return accumulationTextures[currentAccumulationIndex];
+        return accumulationTextures[currentAccumulationIndex].get();
 
     newWidth = std::max(1, static_cast<int>(std::lround(newWidth * renderScale)));
     newHeight = std::max(1, static_cast<int>(std::lround(newHeight * renderScale)));
@@ -395,8 +382,8 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
 
     glUseProgram(program.id());
     const int outputIndex = 1 - currentAccumulationIndex;
-    glBindImageTexture(0, accumulationTextures[outputIndex], 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
-    glBindImageTexture(1, accumulationTextures[currentAccumulationIndex], 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
+    glBindImageTexture(0, accumulationTextures[outputIndex].get(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    glBindImageTexture(1, accumulationTextures[currentAccumulationIndex].get(), 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
     glUniform2i(uniformLocations[UResolution], width, height);
     glUniform1i(uniformLocations[UPrimitiveCount], primitiveCount);
     glUniform1i(uniformLocations[UPlaneCount], planeCount);
@@ -427,5 +414,5 @@ GLuint ComputePass::execute(Scene& scene, int newWidth, int newHeight) {
     glBindImageTexture(1, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
     currentAccumulationIndex = outputIndex;
     ++sampleCount;
-    return accumulationTextures[currentAccumulationIndex];
+    return accumulationTextures[currentAccumulationIndex].get();
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "renderer/GpuTexture.h"
 #include "renderer/ShaderProgram.h"
 
 // Final stage of the pipeline: adds the bloom texture (if any) to the HDR
@@ -9,21 +10,20 @@
 class PostProcessPass {
 public:
     PostProcessPass();
-    ~PostProcessPass();
 
     PostProcessPass(const PostProcessPass&) = delete;
     PostProcessPass& operator=(const PostProcessPass&) = delete;
 
     GLuint execute(GLuint hdrTexture, GLuint bloomTexture, int width, int height,
                    float bloomStrength);
-    GLuint getDisplayTexture() const { return displayTexture; }
+    GLuint getDisplayTexture() const { return displayTexture.get(); }
 
 private:
     void resize(int width, int height);
 
     ShaderProgram program;
-    GLuint displayTexture = 0;
-    GLuint dummyBlackTexture = 0;
+    GpuTexture displayTexture;
+    GpuTexture dummyBlackTexture;
     int width = 0;
     int height = 0;
 };

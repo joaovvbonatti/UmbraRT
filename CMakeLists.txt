@@ -43,6 +43,8 @@ add_executable(UmbraRT
         src/renderer/Renderer.h src/renderer/Renderer.cpp
         src/renderer/ComputePass.h src/renderer/ComputePass.cpp
         src/renderer/ShaderProgram.h src/renderer/ShaderProgram.cpp
+        src/renderer/GpuTexture.h src/renderer/GpuTexture.cpp
+        src/renderer/GpuBuffer.h src/renderer/GpuBuffer.cpp
         src/renderer/BloomPass.h src/renderer/BloomPass.cpp
         src/renderer/PostProcessPass.h src/renderer/PostProcessPass.cpp
         src/ui/DebugUI.h src/ui/DebugUI.cpp

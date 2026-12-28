@@ -1,5 +1,6 @@
 #pragma once
 
+#include "renderer/GpuTexture.h"
 #include "renderer/ShaderProgram.h"
 
 #include <vector>
@@ -11,7 +12,6 @@
 class BloomPass {
 public:
     BloomPass();
-    ~BloomPass();
 
     BloomPass(const BloomPass&) = delete;
     BloomPass& operator=(const BloomPass&) = delete;
@@ -32,11 +32,10 @@ private:
     struct Level {
         int width = 0;
         int height = 0;
-        GLuint textures[2]{};
+        GpuTexture textures[2];
     };
 
     void resize(int width, int height);
-    void releaseTextures();
 
     ShaderProgram brightpassProgram;
     ShaderProgram blurProgram;
@@ -44,7 +43,7 @@ private:
     ShaderProgram upsampleProgram;
 
     std::vector<Level> levels;
-    GLuint bloomTexture = 0;
+    GpuTexture bloomTexture;
     int width = 0;
     int height = 0;
 
