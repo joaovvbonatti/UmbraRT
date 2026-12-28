@@ -7,6 +7,7 @@ layout(rgba8, binding = 2) writeonly uniform image2D uDisplayImage;
 
 uniform float uBloomStrength;
 uniform int uUseBloom;
+uniform float uChromaticAberration;
 
 vec3 loadClamped(ivec2 pixel) {
     pixel = clamp(pixel, ivec2(0), imageSize(uBloomImage) - 1);
@@ -24,6 +25,21 @@ vec3 sampleBilinear(ivec2 destPixel) {
     return mix(top, bottom, fraction.y);
 }
 
+vec3 loadHdrClamped(ivec2 pixel) {
+    pixel = clamp(pixel, ivec2(0), imageSize(uHdrImage) - 1);
+    return imageLoad(uHdrImage, pixel).rgb;
+}
+
+// Bilinear sample of the HDR image at a fractional pixel position
+// (integer coordinates land on pixel centres).
+vec3 sampleHdrBilinear(vec2 coord) {
+    ivec2 base = ivec2(floor(coord));
+    vec2 fraction = coord - vec2(base);
+    vec3 top = mix(loadHdrClamped(base), loadHdrClamped(base + ivec2(1, 0)), fraction.x);
+    vec3 bottom = mix(loadHdrClamped(base + ivec2(0, 1)), loadHdrClamped(base + ivec2(1, 1)), fraction.x);
+    return mix(top, bottom, fraction.y);
+}
+
 vec3 linearToSrgb(vec3 color) {
     vec3 low = color * 12.92;
     vec3 high = 1.055 * pow(color, vec3(1.0 / 2.4)) - 0.055;
@@ -35,7 +51,24 @@ void main() {
     if (any(greaterThanEqual(pixel, imageSize(uDisplayImage))))
         return;
 
-    vec3 color = imageLoad(uHdrImage, pixel).rgb;
+    vec3 color;
+    if (uChromaticAberration > 0.0) {
+        // Lateral CA: displace R/B radially from the image centre (in
+        // pixels, scaled by the image size so the amount is resolution
+        // independent); G stays centred.
+        vec2 size = vec2(imageSize(uDisplayImage));
+        vec2 centered = (vec2(pixel) + 0.5) / size - 0.5;
+        vec2 offset = centered * uChromaticAberration * size;
+        vec2 coord = vec2(pixel);
+        color = vec3(sampleHdrBilinear(coord + offset).r,
+                     imageLoad(uHdrImage, pixel).g,
+                     sampleHdrBilinear(coord - offset).b);
+    } else {
+        color = imageLoad(uHdrImage, pixel).rgb;
+    }
+
+    // Bloom is added centred: it is already blurred, so fringing it would
+    // be imperceptible.
     if (uUseBloom != 0)
         color += sampleBilinear(pixel) * uBloomStrength;
 

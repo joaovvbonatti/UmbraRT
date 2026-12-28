@@ -28,6 +28,8 @@ public:
     float getBloomStrength() const { return bloomPass.getStrength(); }
     void setBloomRadius(float radius) { bloomPass.setRadius(radius); }
     float getBloomRadius() const { return bloomPass.getRadius(); }
+    void setChromaticAberration(float amount) { postProcessPass.setChromaticAberration(amount); }
+    float getChromaticAberration() const { return postProcessPass.getChromaticAberration(); }
     const BVHNode* getBVHRoot() const { return gpuScene.getBVHRoot(); }
     int getBVHMaxDepth() const { return gpuScene.getBVHMaxDepth(); }
     const Camera& getCamera() const { return lastCamera; }

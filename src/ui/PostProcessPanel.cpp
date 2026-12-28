@@ -20,5 +20,11 @@ void PostProcessPanel::draw(Renderer& renderer) {
             renderer.setBloomRadius(radius);
     }
 
+    if (ImGui::CollapsingHeader("Chromatic Aberration")) {
+        float amount = renderer.getChromaticAberration();
+        if (ImGui::SliderFloat("Amount", &amount, 0.0f, 0.05f, "%.3f"))
+            renderer.setChromaticAberration(amount);
+    }
+
     ImGui::End();
 }

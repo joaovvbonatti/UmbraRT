@@ -1,5 +1,7 @@
 #include "renderer/PostProcessPass.h"
 
+#include <algorithm>
+
 PostProcessPass::PostProcessPass()
     : program("shaders/composite.comp") {
     const float black[4]{0.0f, 0.0f, 0.0f, 0.0f};
@@ -8,6 +10,10 @@ PostProcessPass::PostProcessPass()
     params.magFilter = GL_NEAREST;
     params.data = black;
     dummyBlackTexture = GpuTexture(1, 1, params);
+}
+
+void PostProcessPass::setChromaticAberration(float amount) {
+    chromaticAberration = std::clamp(amount, 0.0f, 0.1f);
 }
 
 void PostProcessPass::resize(int newWidth, int newHeight) {
@@ -35,6 +41,7 @@ GLuint PostProcessPass::execute(GLuint hdrTexture, GLuint bloomTexture, int newW
     glBindImageTexture(2, displayTexture.get(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
     glUniform1f(program.uniformLocation("uBloomStrength"), bloomStrength);
     glUniform1i(program.uniformLocation("uUseBloom"), useBloom ? 1 : 0);
+    glUniform1f(program.uniformLocation("uChromaticAberration"), chromaticAberration);
     glDispatchCompute((static_cast<GLuint>(width) + 15) / 16,
                       (static_cast<GLuint>(height) + 15) / 16, 1);
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
