@@ -42,6 +42,7 @@ add_executable(UmbraRT
         src/scene/model/Triangle.h
         src/renderer/Renderer.h src/renderer/Renderer.cpp
         src/renderer/ComputePass.h src/renderer/ComputePass.cpp
+        src/renderer/GpuScene.h src/renderer/GpuScene.cpp
         src/renderer/ShaderProgram.h src/renderer/ShaderProgram.cpp
         src/renderer/GpuTexture.h src/renderer/GpuTexture.cpp
         src/renderer/GpuBuffer.h src/renderer/GpuBuffer.cpp

@@ -1,14 +1,18 @@
 #pragma once
 
-#include "renderer/GpuBuffer.h"
+#include "renderer/GpuScene.h"
 #include "renderer/GpuTexture.h"
 #include "renderer/ShaderProgram.h"
 #include "glad/gl.h"
-#include "scene/acceleration/BVH.h"
 #include "scene/Scene.h"
 
 #include <array>
 
+// Path-tracing stage: dispatches compute.comp (1 sample/pixel/frame) over
+// the resident GpuScene and progressively accumulates HDR radiance into a
+// ping-pong pair of RGBA32F textures. Scene upload and its dirty checks
+// live in Renderer + GpuScene; this pass only binds and traces. Camera,
+// sky and fog uniforms are read from the Scene.
 class ComputePass {
 public:
     ComputePass();
@@ -16,7 +20,9 @@ public:
     ComputePass(const ComputePass&) = delete;
     ComputePass& operator=(const ComputePass&) = delete;
 
-    GLuint execute(Scene& scene, int width, int height);
+    GLuint execute(const GpuScene& gpuScene, const Scene& scene, int width, int height);
+    void resetAccumulation();
+
     void setMaxSampleLuminance(float luminance);
     float getMaxSampleLuminance() const { return maxSampleLuminance; }
     void setUseBVH(bool enabled);
@@ -25,23 +31,10 @@ public:
     float getRenderScale() const { return renderScale; }
     void setMaxPathDepth(int depth);
     int getMaxPathDepth() const { return maxPathDepth; }
-    const BVHNode* getBVHRoot() const { return bvh.getRoot(); }
-    int getBVHMaxDepth() const { return bvh.getMaxDepth(); }
     int getWidth() const { return width; }
     int getHeight() const { return height; }
 
 private:
-    // SSBO bindings in the shader, in upload order.
-    enum SceneBuffer {
-        BufferPrimitives = 0,
-        BufferPlanes = 1,
-        BufferTriangles = 2,
-        BufferBVHNodes = 3,
-        BufferEmitters = 4,
-        BufferBVHPrimitives = 5,
-        BufferCount
-    };
-
     enum UniformIndex {
         UResolution, UPrimitiveCount, UPlaneCount, UTriangleCount,
         UBVHNodeCount, UEmitterCount, UUseBVH, UFrame, USampleCount,
@@ -51,19 +44,10 @@ private:
         UniformCount
     };
     void resize(int width, int height);
-    void uploadScene(const Scene& scene);
 
     ShaderProgram program;
     GLint uniformLocations[UniformCount]{};
     std::array<GpuTexture, 2> accumulationTextures;
-    std::array<GpuBuffer, BufferCount> sceneBuffers;
-    BVH bvh;
-    int bvhNodeCount = 0;
-    int primitiveCount = 0;
-    int planeCount = 0;
-    int triangleCount = 0;
-    int emitterCount = 0;
-    bool sceneUploaded = false;
     bool useBVH = true;
     int width = 0;
     int height = 0;

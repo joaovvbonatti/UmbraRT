@@ -6,7 +6,16 @@ void Renderer::render(Scene& scene) {
         hasLastCamera = true;
         scene.markRenderDirty();
     }
-    const GLuint hdrTexture = computePass.execute(scene, viewportWidth, viewportHeight);
+
+    bool uploaded = false;
+    if (!gpuScene.isUploaded() || scene.isGeometryDirty()) {
+        gpuScene.upload(scene);
+        uploaded = true;
+    }
+    if (uploaded || scene.isDirty())
+        computePass.resetAccumulation();
+
+    const GLuint hdrTexture = computePass.execute(gpuScene, scene, viewportWidth, viewportHeight);
     const int width = computePass.getWidth();
     const int height = computePass.getHeight();
     const GLuint bloomTexture = bloomPass.execute(hdrTexture, width, height);

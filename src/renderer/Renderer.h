@@ -2,6 +2,7 @@
 
 #include "renderer/BloomPass.h"
 #include "renderer/ComputePass.h"
+#include "renderer/GpuScene.h"
 #include "renderer/PostProcessPass.h"
 #include "glad/gl.h"
 
@@ -27,8 +28,8 @@ public:
     float getBloomStrength() const { return bloomPass.getStrength(); }
     void setBloomRadius(float radius) { bloomPass.setRadius(radius); }
     float getBloomRadius() const { return bloomPass.getRadius(); }
-    const BVHNode* getBVHRoot() const { return computePass.getBVHRoot(); }
-    int getBVHMaxDepth() const { return computePass.getBVHMaxDepth(); }
+    const BVHNode* getBVHRoot() const { return gpuScene.getBVHRoot(); }
+    int getBVHMaxDepth() const { return gpuScene.getBVHMaxDepth(); }
     const Camera& getCamera() const { return lastCamera; }
     void setShowBVH(bool show) { showBVH = show; }
     bool isBVHShown() const { return showBVH; }
@@ -41,6 +42,7 @@ public:
 
 private:
     GLuint renderTexture = 0;
+    GpuScene gpuScene;
     ComputePass computePass;
     BloomPass bloomPass;
     PostProcessPass postProcessPass;
