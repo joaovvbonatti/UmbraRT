@@ -70,7 +70,7 @@ uniform float uFogEnd;
 const float EPSILON = 0.001;
 const vec3 TRIANGLE_ALBEDO = vec3(0.8);
 const int MAX_DIFFUSE_BOUNCES = 10;
-const int LIGHT_SAMPLES_PER_DIFFUSE_HIT = 2;
+const int LIGHT_SAMPLES_PER_HIT = 2;
 const int RUSSIAN_ROULETTE_START_DEPTH = 3;
 const int MATERIAL_DIFFUSE = 0;
 const int MATERIAL_METAL = 1;

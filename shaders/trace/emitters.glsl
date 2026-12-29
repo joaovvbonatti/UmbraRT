@@ -24,7 +24,7 @@ LightSample sampleBoxEmitter(PrimitiveShape box, int sampleIndex, inout Sampler 
     float areaXY = size.x * size.y;
     float totalArea = 2.0 * (areaYZ + areaXZ + areaXY);
     float faceSample = (float(sampleIndex) + random(sampler)) /
-        float(LIGHT_SAMPLES_PER_DIFFUSE_HIT);
+        float(LIGHT_SAMPLES_PER_HIT);
     float choice = faceSample * totalArea;
     vec2 cell = vec2(sampleIndex % 2, sampleIndex / 2);
     vec2 uv = (cell + vec2(random(sampler), random(sampler))) * 0.5;

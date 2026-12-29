@@ -4,13 +4,49 @@ float powerHeuristic(float pdfA, float pdfB) {
     return aSquared / max(aSquared + bSquared, 1e-20);
 }
 
-vec3 estimateDirectEmitterLighting(HitInfo hit, vec3 normal, float bsdfSurvivalProbability, inout Sampler sampler) {
+// Cook-Torrance GGX BRDF for a conductor, evaluated toward a light sample
+// direction. A perfect mirror is a delta lobe: zero a.e. under light
+// sampling, so its direct term stays BSDF-sampled only.
+vec3 evalMetalGGX(vec3 incomingDirection, vec3 normal, vec3 albedo, float roughness, vec3 lightDirection) {
+    if (clamp(roughness, 0.0, 1.0) <= 1e-4)
+        return vec3(0.0);
+
+    vec3 view = -incomingDirection;
+    float ndv = dot(normal, view);
+    float ndl = dot(normal, lightDirection);
+    if (ndv <= EPSILON || ndl <= EPSILON)
+        return vec3(0.0);
+
+    vec3 halfVector = normalize(view + lightDirection);
+    float ndh = dot(normal, halfVector);
+    float vdh = dot(view, halfVector);
+    if (ndh <= EPSILON || vdh <= EPSILON)
+        return vec3(0.0);
+
+    float alpha = ggxAlphaFromRoughness(roughness);
+    float distribution = ggxDistribution(alpha, ndh);
+    float geometry = smithGGX(ndv, alpha) * smithGGX(ndl, alpha);
+    vec3 fresnel = fresnelSchlick(albedo, vdh);
+    return fresnel * (distribution * geometry / (4.0 * ndv * ndl));
+}
+
+float evalMetalGGXPdf(vec3 incomingDirection, vec3 normal, float roughness, vec3 lightDirection) {
+    if (clamp(roughness, 0.0, 1.0) <= 1e-4)
+        return 0.0;
+
+    vec3 halfVector = normalize(-incomingDirection + lightDirection);
+    vec3 view = -incomingDirection;
+    float alpha = ggxAlphaFromRoughness(roughness);
+    return ggxReflectionPdf(alpha, dot(normal, halfVector), dot(view, halfVector));
+}
+
+vec3 estimateDirectEmitterLighting(HitInfo hit, vec3 incomingDirection, vec3 normal, float bsdfSurvivalProbability, inout Sampler sampler) {
     int lightCount = uEmitterCount;
     if (lightCount == 0)
         return vec3(0.0);
 
     vec3 directRadiance = vec3(0.0);
-    for (int i = 0; i < LIGHT_SAMPLES_PER_DIFFUSE_HIT; ++i) {
+    for (int i = 0; i < LIGHT_SAMPLES_PER_HIT; ++i) {
         LightSample lightSample = sampleEmissiveObject(i, sampler);
         if (!lightSample.valid)
             continue;
@@ -29,9 +65,24 @@ vec3 estimateDirectEmitterLighting(HitInfo hit, vec3 normal, float bsdfSurvivalP
 
         float lightPdf = distanceSquared /
             (float(lightCount) * lightSample.area * emitterCosine);
-        float bsdfPdf = surfaceCosine / PI * bsdfSurvivalProbability;
+
+        // BSDF value and pdf toward the light sample: Lambertian for
+        // diffuse, Cook-Torrance GGX for metals. MIS weighs this light
+        // sampling against sampling the same direction via the BSDF lobe.
+        vec3 bsdfValue;
+        float bsdfPdf;
+        if (hit.materialType == MATERIAL_METAL) {
+            bsdfValue = evalMetalGGX(incomingDirection, normal, hit.albedo, hit.roughness, direction);
+            if (max(bsdfValue.r, max(bsdfValue.g, bsdfValue.b)) <= 0.0)
+                continue;
+            bsdfPdf = evalMetalGGXPdf(incomingDirection, normal, hit.roughness, direction)
+                * bsdfSurvivalProbability;
+        } else {
+            bsdfValue = hit.albedo / PI;
+            bsdfPdf = surfaceCosine / PI * bsdfSurvivalProbability;
+        }
         float misWeight = powerHeuristic(
-            float(LIGHT_SAMPLES_PER_DIFFUSE_HIT) * lightPdf, bsdfPdf);
+            float(LIGHT_SAMPLES_PER_HIT) * lightPdf, bsdfPdf);
 
         Ray shadowRay;
         shadowRay.origin = hit.position + normal * (EPSILON * 2.0);
@@ -39,10 +90,10 @@ vec3 estimateDirectEmitterLighting(HitInfo hit, vec3 normal, float bsdfSurvivalP
         if (traceOccluded(shadowRay, distance - EPSILON * 4.0))
             continue;
 
-        float contribution = surfaceCosine / PI / lightPdf * misWeight;
-        directRadiance += hit.albedo * lightSample.albedo * lightSample.emission * contribution;
+        float contribution = surfaceCosine / lightPdf * misWeight;
+        directRadiance += bsdfValue * lightSample.albedo * lightSample.emission * contribution;
     }
-    return directRadiance / float(LIGHT_SAMPLES_PER_DIFFUSE_HIT);
+    return directRadiance / float(LIGHT_SAMPLES_PER_HIT);
 }
 
 vec3 skyRadiance(vec3 direction) {
@@ -70,7 +121,6 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler) {
     float primaryDistance = -1.0; // -1 = primary ray missed (sky, unfogged)
 
     int diffuseBounceCount = 0;
-    bool previousWasDiffuse = false;
     vec3 previousPosition = vec3(0.0);
     float previousBsdfPdf = 0.0;
     for (int depth = 0; depth < uMaxPathDepth; ++depth) {
@@ -85,7 +135,10 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler) {
         if (hit.emission > 0.0) {
             float misWeight = 1.0;
             int lightCount = uEmitterCount;
-            if (depth > 0 && previousWasDiffuse && hit.emitterArea > 0.0 && lightCount > 0) {
+            // MIS against the previous bounce's BSDF sampling. Skipped for
+            // delta lobes (pdf <= 0 sentinel: mirror metal, dielectric):
+            // their emitter hits keep full weight.
+            if (depth > 0 && previousBsdfPdf > 0.0 && hit.emitterArea > 0.0 && lightCount > 0) {
                 vec3 toPrevious = hit.position - previousPosition;
                 float distanceSquared = dot(toPrevious, toPrevious);
                 float emitterCosine = abs(dot(hit.normal, -ray.direction));
@@ -93,7 +146,7 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler) {
                     float lightPdf = distanceSquared /
                         (float(lightCount) * hit.emitterArea * emitterCosine);
                     misWeight = powerHeuristic(previousBsdfPdf,
-                        float(LIGHT_SAMPLES_PER_DIFFUSE_HIT) * lightPdf);
+                        float(LIGHT_SAMPLES_PER_HIT) * lightPdf);
                 }
             }
             radiance += throughput * hit.albedo * hit.emission * misWeight;
@@ -115,6 +168,7 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler) {
         MetalSample metalSample;
         metalSample.direction = ray.direction;
         metalSample.weight = vec3(0.0);
+        metalSample.pdf = 0.0;
         metalSample.valid = false;
         vec3 continuationWeight = hit.albedo;
         if (isMetal) {
@@ -130,9 +184,9 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler) {
             survivalProbability = clamp(maxThroughput, 0.05, 0.95);
         }
 
-        if (hit.materialType == MATERIAL_DIFFUSE)
+        if (hit.materialType == MATERIAL_DIFFUSE || isMetal)
             radiance += throughput * estimateDirectEmitterLighting(
-                hit, orientedNormal, survivalProbability, sampler);
+                hit, ray.direction, orientedNormal, survivalProbability, sampler);
 
         throughput *= continuationWeight;
 
@@ -144,11 +198,13 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler) {
             ray.direction = sampleDielectric(ray.direction, geometricNormal, hit.ior, hit.roughness, sampler);
         else
             ray.direction = sampleCosineHemisphere(orientedNormal, sampler);
-        previousWasDiffuse = hit.materialType == MATERIAL_DIFFUSE;
         previousPosition = hit.position;
-        previousBsdfPdf = previousWasDiffuse
-            ? max(dot(orientedNormal, ray.direction), 0.0) / PI * survivalProbability
-            : 0.0;
+        if (hit.materialType == MATERIAL_DIFFUSE)
+            previousBsdfPdf = max(dot(orientedNormal, ray.direction), 0.0) / PI * survivalProbability;
+        else if (isMetal)
+            previousBsdfPdf = metalSample.pdf * survivalProbability; // -1 = mirror delta
+        else
+            previousBsdfPdf = 0.0; // dielectric: delta reflection/refraction
         ray.origin = hit.position + ray.direction * (EPSILON * 2.0);
         if (!dielectric)
             ++diffuseBounceCount;

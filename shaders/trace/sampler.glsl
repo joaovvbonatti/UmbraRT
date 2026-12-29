@@ -83,12 +83,34 @@ vec3 sampleCosineHemisphere(vec3 normal, inout Sampler sampler) {
 struct MetalSample {
     vec3 direction;
     vec3 weight;
+    // Solid-angle pdf of the sampled direction. -1 = perfect-mirror delta
+    // lobe (no finite pdf; MIS must be skipped), 0 = invalid sample.
+    float pdf;
     bool valid;
 };
 
 vec3 fresnelSchlick(vec3 f0, float cosine) {
     float m = clamp(1.0 - cosine, 0.0, 1.0);
     return f0 + (1.0 - f0) * pow(m, 5.0);
+}
+
+float ggxAlphaFromRoughness(float roughness) {
+    float clamped = clamp(roughness, 0.0, 1.0);
+    return max(clamped * clamped, 1e-4);
+}
+
+float ggxDistribution(float alpha, float ndh) {
+    float alphaSquared = alpha * alpha;
+    float denominator = ndh * ndh * (alphaSquared - 1.0) + 1.0;
+    return alphaSquared / (PI * denominator * denominator);
+}
+
+// Pdf (solid angle) of the reflection direction produced by sampling the
+// half-vector from GGX: p(L) = D * (N.H) / (4 * (V.H)).
+float ggxReflectionPdf(float alpha, float ndh, float vdh) {
+    if (ndh <= 0.0 || vdh <= 0.0)
+        return 0.0;
+    return ggxDistribution(alpha, ndh) * ndh / (4.0 * vdh);
 }
 
 // Smith masking-shadowing G1 for GGX (separable: G = G1(V) * G1(L)).
@@ -128,6 +150,7 @@ MetalSample sampleMetal(vec3 incomingDirection, vec3 normal, vec3 albedo, float 
     MetalSample result;
     result.direction = normalize(reflect(incomingDirection, normal));
     result.weight = vec3(0.0);
+    result.pdf = 0.0;
     result.valid = false;
 
     vec3 view = -incomingDirection;
@@ -138,11 +161,12 @@ MetalSample sampleMetal(vec3 incomingDirection, vec3 normal, vec3 albedo, float 
     float metalRoughness = clamp(roughness, 0.0, 1.0);
     if (metalRoughness <= 1e-4) {
         result.weight = fresnelSchlick(albedo, ndv);
+        result.pdf = -1.0; // delta lobe: no finite pdf
         result.valid = true;
         return result;
     }
 
-    float alpha = max(metalRoughness * metalRoughness, 1e-4);
+    float alpha = ggxAlphaFromRoughness(metalRoughness);
     vec3 halfVector = sampleGGXHalfVector(normal, alpha, sampler);
     float ndh = dot(normal, halfVector);
     float vdh = dot(view, halfVector);
@@ -154,6 +178,7 @@ MetalSample sampleMetal(vec3 incomingDirection, vec3 normal, vec3 albedo, float 
     float geometry = smithGGX(ndv, alpha) * smithGGX(ndl, alpha);
     result.direction = direction;
     result.weight = fresnelSchlick(albedo, vdh) * (geometry * vdh / (ndv * ndh));
+    result.pdf = ggxReflectionPdf(alpha, ndh, vdh);
     result.valid = true;
     return result;
 }
