@@ -61,6 +61,12 @@ float random(inout Sampler sampler) {
     return float(value >> 8u) * (1.0 / 16777216.0);
 }
 
+void buildTangentFrame(vec3 normal, out vec3 tangent, out vec3 bitangent) {
+    vec3 helper = abs(normal.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+    tangent = normalize(cross(helper, normal));
+    bitangent = cross(normal, tangent);
+}
+
 vec3 sampleCosineHemisphere(vec3 normal, inout Sampler sampler) {
     float u1 = random(sampler);
     float u2 = random(sampler);
@@ -68,21 +74,88 @@ vec3 sampleCosineHemisphere(vec3 normal, inout Sampler sampler) {
     float angle = 2.0 * PI * u2;
     vec3 localDirection = vec3(radius * cos(angle), radius * sin(angle), sqrt(1.0 - u1));
 
-    vec3 helper = abs(normal.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-    vec3 tangent = normalize(cross(helper, normal));
-    vec3 bitangent = cross(normal, tangent);
+    vec3 tangent;
+    vec3 bitangent;
+    buildTangentFrame(normal, tangent, bitangent);
     return normalize(tangent * localDirection.x + bitangent * localDirection.y + normal * localDirection.z);
 }
 
-vec3 sampleMetal(vec3 incomingDirection, vec3 normal, float roughness, inout Sampler sampler) {
-    vec3 reflected = normalize(reflect(incomingDirection, normal));
-    float metalRoughness = clamp(roughness, 0.0, 1.0);
-    if (metalRoughness <= 0.0)
-        return reflected;
+struct MetalSample {
+    vec3 direction;
+    vec3 weight;
+    bool valid;
+};
 
-    vec3 roughDirection = sampleCosineHemisphere(reflected, sampler);
-    vec3 direction = normalize(mix(reflected, roughDirection, metalRoughness));
-    return dot(direction, normal) > 0.0 ? direction : reflected;
+vec3 fresnelSchlick(vec3 f0, float cosine) {
+    float m = clamp(1.0 - cosine, 0.0, 1.0);
+    return f0 + (1.0 - f0) * pow(m, 5.0);
+}
+
+// Smith masking-shadowing G1 for GGX (separable: G = G1(V) * G1(L)).
+float smithGGX(float ndotX, float alpha) {
+    if (ndotX <= 0.0)
+        return 0.0;
+    float alphaSquared = alpha * alpha;
+    float denominator = ndotX + sqrt(alphaSquared + (1.0 - alphaSquared) * ndotX * ndotX);
+    return 2.0 * ndotX / denominator;
+}
+
+// Samples a half-vector from the GGX distribution (Walter et al. 2007)
+// around the (arbitrary) tangent frame of the shading normal. Isotropic
+// GGX needs no real surface tangents, unlike an anisotropic lobe.
+vec3 sampleGGXHalfVector(vec3 normal, float alpha, inout Sampler sampler) {
+    float u1 = random(sampler);
+    float u2 = random(sampler);
+    float phi = 2.0 * PI * u2;
+    float cosTheta = sqrt((1.0 - u1) / (1.0 + (alpha * alpha - 1.0) * u1));
+    float sinTheta = sqrt(max(0.0, 1.0 - cosTheta * cosTheta));
+
+    vec3 tangent;
+    vec3 bitangent;
+    buildTangentFrame(normal, tangent, bitangent);
+    vec3 localDirection = vec3(sinTheta * cos(phi), sinTheta * sin(phi), cosTheta);
+    return normalize(tangent * localDirection.x + bitangent * localDirection.y + normal * localDirection.z);
+}
+
+// GGX conductor: samples the half-vector from GGX and reflects to get the
+// outgoing direction. The weight is the Monte Carlo estimator
+// BRDF * cos(L) / pdf(L); with the Cook-Torrance BRDF and the reflection
+// Jacobian pdf(L) = D * (N.H) / (4 * (V.H)) the D and cos(L) terms cancel,
+// leaving F * G * (V.H) / ((N.V) * (N.H)). Bounces that reflect below the
+// surface (or behind a visible microfacet) are invalid: weight 0, the
+// caller terminates the path (unbiased, no resampling).
+MetalSample sampleMetal(vec3 incomingDirection, vec3 normal, vec3 albedo, float roughness, inout Sampler sampler) {
+    MetalSample result;
+    result.direction = normalize(reflect(incomingDirection, normal));
+    result.weight = vec3(0.0);
+    result.valid = false;
+
+    vec3 view = -incomingDirection;
+    float ndv = dot(normal, view);
+    if (ndv <= EPSILON)
+        return result;
+
+    float metalRoughness = clamp(roughness, 0.0, 1.0);
+    if (metalRoughness <= 1e-4) {
+        result.weight = fresnelSchlick(albedo, ndv);
+        result.valid = true;
+        return result;
+    }
+
+    float alpha = max(metalRoughness * metalRoughness, 1e-4);
+    vec3 halfVector = sampleGGXHalfVector(normal, alpha, sampler);
+    float ndh = dot(normal, halfVector);
+    float vdh = dot(view, halfVector);
+    vec3 direction = normalize(reflect(incomingDirection, halfVector));
+    float ndl = dot(normal, direction);
+    if (ndh <= EPSILON || vdh <= EPSILON || ndl <= EPSILON)
+        return result;
+
+    float geometry = smithGGX(ndv, alpha) * smithGGX(ndl, alpha);
+    result.direction = direction;
+    result.weight = fresnelSchlick(albedo, vdh) * (geometry * vdh / (ndv * ndh));
+    result.valid = true;
+    return result;
 }
 
 float dielectricReflectance(float cosine, float ior) {

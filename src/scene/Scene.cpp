@@ -296,6 +296,67 @@ Scene primitiveShowcase() {
     return scene;
 }
 
+// GGX test scene: a grid of metallic spheres whose rows sweep roughness
+// and whose columns sweep the metal tint (F0). Emissive strips overhead
+// and to the side give sharp highlights whose spread shows how each
+// roughness value looks under the GGX lobe.
+Scene metalSpheresScene() {
+    Scene scene;
+
+    // Diffuse checker floor: metals bounce light off it, and it grounds
+    // the spheres without competing with their reflections.
+    scene.primitives.emplace_back(Plane{
+        at(glm::vec3(0.0f, 0.0f, 0.0f)), glm::vec3(0.0f, 1.0f, 0.0f),
+        Material(Material::DIFFUSE, glm::vec3(0.55f), 0.0f, 0.0f, 1.5f),
+        true, 2.0f,
+        Material(Material::DIFFUSE, glm::vec3(0.18f), 0.0f, 0.0f, 1.5f)});
+
+    // Metal tints (linear F0 values, left to right).
+    const glm::vec3 metals[] = {
+        glm::vec3(0.972f, 0.960f, 0.915f), // silver
+        glm::vec3(1.000f, 0.766f, 0.336f), // gold
+        glm::vec3(0.972f, 0.559f, 0.368f), // copper
+        glm::vec3(0.914f, 0.639f, 0.533f), // rose gold-ish
+        glm::vec3(0.538f, 0.544f, 0.558f), // iron
+    };
+    constexpr int columns = 5;
+    constexpr float roughnessRows[] = {0.0f, 0.08f, 0.2f, 0.4f, 0.65f, 0.9f};
+    constexpr int rows = sizeof(roughnessRows) / sizeof(roughnessRows[0]);
+    constexpr float spacing = 2.8f;
+    constexpr float radius = 1.0f;
+
+    for (int row = 0; row < rows; ++row) {
+        for (int column = 0; column < columns; ++column) {
+            const glm::vec3 position(
+                (column - (columns - 1) * 0.5f) * spacing,
+                radius,
+                2.0f - row * spacing);
+            scene.primitives.emplace_back(Sphere{
+                at(position), radius,
+                Material(Material::METAL, metals[column], roughnessRows[row], 0.0f, 1.5f)});
+        }
+    }
+
+    // Warm overhead strip: its reflection stretches across the spheres,
+    // widening and dimming as roughness grows.
+    scene.primitives.emplace_back(Box{at(glm::vec3(0.0f, 8.0f, -5.0f)), glm::vec3(11.0f, 0.08f, 2.0f),
+        Material(Material::DIFFUSE, glm::vec3(1.0f, 0.9f, 0.75f), 0.0f, 30.0f, 1.5f)});
+    // Cool side strip for a second, differently oriented highlight.
+    scene.primitives.emplace_back(Box{at(glm::vec3(-9.0f, 3.0f, -5.0f)), glm::vec3(0.08f, 4.0f, 6.0f),
+        Material(Material::DIFFUSE, glm::vec3(0.75f, 0.85f, 1.0f), 0.0f, 15.0f, 1.5f)});
+
+    scene.skyColor = glm::vec3(0.35f, 0.45f, 0.6f);
+    scene.skyHorizon = glm::vec3(0.75f, 0.8f, 0.85f);
+    scene.skyIntensity = 0.8f;
+
+    scene.camera.position = glm::vec3(0.0f, 7.0f, 13.0f);
+    scene.camera.yaw = -90.0f;
+    scene.camera.pitch = -28.0f;
+    scene.camera.speed = 5.0f;
+    scene.camera.updateVectors();
+    return scene;
+}
+
 void Scene::buildTriangles() {
     triangles.clear();
 

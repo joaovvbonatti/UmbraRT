@@ -45,3 +45,4 @@ Scene cornell();
 Scene dragonScene();
 Scene sponzaScene();
 Scene primitiveShowcase();
+Scene metalSpheresScene();

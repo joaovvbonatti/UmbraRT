@@ -104,26 +104,43 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler) {
         if (!dielectric && diffuseBounceCount >= MAX_DIFFUSE_BOUNCES)
             break;
 
+        vec3 geometricNormal = normalize(hit.normal);
+        vec3 orientedNormal = dot(ray.direction, geometricNormal) < 0.0
+            ? geometricNormal : -geometricNormal;
+
+        // Metals sample upfront because their continuation weight is the
+        // GGX estimator weight (albedo is already its F0), which the
+        // Russian roulette below needs. Diffuse/dielectric keep albedo.
+        bool isMetal = hit.materialType == MATERIAL_METAL;
+        MetalSample metalSample;
+        metalSample.direction = ray.direction;
+        metalSample.weight = vec3(0.0);
+        metalSample.valid = false;
+        vec3 continuationWeight = hit.albedo;
+        if (isMetal) {
+            metalSample = sampleMetal(ray.direction, orientedNormal, hit.albedo, hit.roughness, sampler);
+            continuationWeight = metalSample.weight;
+        }
+
         float survivalProbability = 1.0;
         if (depth >= RUSSIAN_ROULETTE_START_DEPTH && depth + 1 < uMaxPathDepth) {
-            vec3 continuationThroughput = throughput * hit.albedo;
+            vec3 continuationThroughput = throughput * continuationWeight;
             float maxThroughput = max(continuationThroughput.r,
                 max(continuationThroughput.g, continuationThroughput.b));
             survivalProbability = clamp(maxThroughput, 0.05, 0.95);
         }
 
-        vec3 geometricNormal = normalize(hit.normal);
-        vec3 orientedNormal = dot(ray.direction, geometricNormal) < 0.0
-            ? geometricNormal : -geometricNormal;
         if (hit.materialType == MATERIAL_DIFFUSE)
             radiance += throughput * estimateDirectEmitterLighting(
                 hit, orientedNormal, survivalProbability, sampler);
 
-        throughput *= hit.albedo;
+        throughput *= continuationWeight;
 
-        if (hit.materialType == MATERIAL_METAL)
-            ray.direction = sampleMetal(ray.direction, orientedNormal, hit.roughness, sampler);
-        else if (hit.materialType == MATERIAL_DIELECTRIC)
+        if (isMetal) {
+            if (!metalSample.valid)
+                break;
+            ray.direction = metalSample.direction;
+        } else if (hit.materialType == MATERIAL_DIELECTRIC)
             ray.direction = sampleDielectric(ray.direction, geometricNormal, hit.ior, hit.roughness, sampler);
         else
             ray.direction = sampleCosineHemisphere(orientedNormal, sampler);
