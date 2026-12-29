@@ -104,6 +104,8 @@ bool DebugUI::drawCameraPanel(Camera &camera) {
     ImGui::Begin("Camera");
 
     changed |= ImGui::DragFloat("FoV", &camera.fov, 0.1);
+    changed |= ImGui::DragFloat("Aperture radius", &camera.apertureRadius, 0.005f, 0.0f, 1.0f);
+    changed |= ImGui::DragFloat("Focus distance", &camera.focusDistance, 0.1f, 0.1f, 100.0f);
     changed |= ImGui::DragFloat3("Position", glm::value_ptr(camera.position), 0.1);
     changed |= ImGui::DragFloat("Pitch", &camera.pitch, 0.1);
     changed |= ImGui::DragFloat("Yaw", &camera.yaw, 0.1);

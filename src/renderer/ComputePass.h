@@ -41,6 +41,7 @@ private:
         UMaxSampleLuminance, UCameraPosition, UCameraForward, UCameraRight,
         UCameraUp, UCameraScale, USkyColor, USkyHorizon, USkyIntensity, UMaxPathDepth,
         UFogEnabled, UFogColor, UFogStart, UFogEnd,
+        UApertureRadius, UFocusDistance,
         UniformCount
     };
     void resize(int width, int height);

@@ -11,7 +11,8 @@ ComputePass::ComputePass()
         "uBVHNodeCount", "uEmitterCount", "uUseBVH", "uFrame", "uSampleCount",
         "uMaxSampleLuminance", "uCameraPosition", "uCameraForward", "uCameraRight",
         "uCameraUp", "uCameraScale", "uSkyColor", "uSkyHorizon", "uSkyIntensity",
-        "uMaxPathDepth", "uFogEnabled", "uFogColor", "uFogStart", "uFogEnd"
+        "uMaxPathDepth", "uFogEnabled", "uFogColor", "uFogStart", "uFogEnd",
+        "uApertureRadius", "uFocusDistance"
     };
     for (int i = 0; i < UniformCount; ++i)
         uniformLocations[i] = program.uniformLocation(uniformNames[i]);
@@ -107,6 +108,8 @@ GLuint ComputePass::execute(const GpuScene& gpuScene, const Scene& scene, int ne
     glUniform3f(uniformLocations[UFogColor], scene.fogColor.x, scene.fogColor.y, scene.fogColor.z);
     glUniform1f(uniformLocations[UFogStart], scene.fogStart);
     glUniform1f(uniformLocations[UFogEnd], scene.fogEnd);
+    glUniform1f(uniformLocations[UApertureRadius], std::max(scene.camera.apertureRadius, 0.0f));
+    glUniform1f(uniformLocations[UFocusDistance], std::max(scene.camera.focusDistance, 0.001f));
     glDispatchCompute((static_cast<GLuint>(width) + 15) / 16,
                       (static_cast<GLuint>(height) + 15) / 16, 1);
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);

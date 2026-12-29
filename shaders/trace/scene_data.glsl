@@ -56,6 +56,8 @@ uniform vec3 uCameraForward;
 uniform vec3 uCameraRight;
 uniform vec3 uCameraUp;
 uniform float uCameraScale;
+uniform float uApertureRadius;
+uniform float uFocusDistance;
 uniform vec3 uSkyColor;
 uniform vec3 uSkyHorizon;
 uniform float uSkyIntensity;

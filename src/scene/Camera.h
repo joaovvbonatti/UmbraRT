@@ -18,6 +18,12 @@ public:
 
     float fov = 60.f;
 
+    // Thin-lens depth of field: radius of the lens disk in world units
+    // (0 = pinhole) and distance from the camera to the focal plane,
+    // measured along the forward axis.
+    float apertureRadius = 0.0f;
+    float focusDistance = 12.0f;
+
     glm::vec3 forward;
     glm::vec3 right;
     glm::vec3 up;

@@ -6,6 +6,20 @@ Ray generatePrimaryRay(ivec2 pixel, inout Sampler sampler) {
     Ray ray;
     ray.origin = uCameraPosition;
     ray.direction = normalize(uCameraForward + uv.x * uCameraScale * uCameraRight + uv.y * uCameraScale * uCameraUp);
+    if (uApertureRadius <= 0.0)
+        return ray;
+
+    // Thin lens: sample a point on the lens disk and aim the ray at the
+    // focal plane (perpendicular to the forward axis at uFocusDistance),
+    // so points on that plane stay sharp and others spread into bokeh.
+    float lensAngle = 2.0 * PI * random(sampler);
+    float lensRadius = uApertureRadius * sqrt(random(sampler));
+    vec3 lensOffset = uCameraRight * (lensRadius * cos(lensAngle))
+        + uCameraUp * (lensRadius * sin(lensAngle));
+    vec3 focalPoint = uCameraPosition + ray.direction
+        * (max(uFocusDistance, EPSILON) / max(dot(ray.direction, uCameraForward), EPSILON));
+    ray.origin = uCameraPosition + lensOffset;
+    ray.direction = normalize(focalPoint - ray.origin);
     return ray;
 }
 
