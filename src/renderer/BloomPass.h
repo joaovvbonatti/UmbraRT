@@ -48,7 +48,7 @@ private:
     int height = 0;
 
     bool enabled = true;
-    float threshold = 1.0f;
-    float strength = 0.6f;
-    float radius = 1.0f;
+    float threshold = 5.0f;
+    float strength = 0.05f;
+    float radius = 0.5f;
 };
