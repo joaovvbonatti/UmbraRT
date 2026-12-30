@@ -47,6 +47,7 @@ add_executable(UmbraRT
         src/renderer/GpuTexture.h src/renderer/GpuTexture.cpp
         src/renderer/GpuBuffer.h src/renderer/GpuBuffer.cpp
         src/renderer/BloomPass.h src/renderer/BloomPass.cpp
+        src/renderer/DenoiserPass.h src/renderer/DenoiserPass.cpp
         src/renderer/PostProcessPass.h src/renderer/PostProcessPass.cpp
         src/ui/DebugUI.h src/ui/DebugUI.cpp
         src/ui/SceneEditorPanel.h src/ui/SceneEditorPanel.cpp
@@ -108,6 +109,7 @@ set_property(TARGET UmbraRT APPEND PROPERTY LINK_DEPENDS
         ${CMAKE_SOURCE_DIR}/shaders/bloom_downsample.comp
         ${CMAKE_SOURCE_DIR}/shaders/bloom_upsample.comp
         ${CMAKE_SOURCE_DIR}/shaders/composite.comp
+        ${CMAKE_SOURCE_DIR}/shaders/denoise.comp
         ${CMAKE_SOURCE_DIR}/shaders/trace/scene_data.glsl
         ${CMAKE_SOURCE_DIR}/shaders/trace/sampler.glsl
         ${CMAKE_SOURCE_DIR}/shaders/trace/intersect_analytic.glsl

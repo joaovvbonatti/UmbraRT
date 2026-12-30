@@ -5,6 +5,18 @@
 void PostProcessPanel::draw(Renderer& renderer) {
     ImGui::Begin("Post-Processing");
 
+    if (ImGui::CollapsingHeader("Denoiser (Bilateral)", ImGuiTreeNodeFlags_DefaultOpen)) {
+        bool enabled = renderer.isDenoiserEnabled();
+        if (ImGui::Checkbox("Enable", &enabled))
+            renderer.setDenoiserEnabled(enabled);
+        float sigmaColor = renderer.getDenoiserSigmaColor();
+        if (ImGui::SliderFloat("Sigma Color", &sigmaColor, 0.05f, 1.5f, "%.2f"))
+            renderer.setDenoiserSigmaColor(sigmaColor);
+        int iterations = renderer.getDenoiserIterations();
+        if (ImGui::SliderInt("Iterations", &iterations, 1, 6))
+            renderer.setDenoiserIterations(iterations);
+    }
+
     if (ImGui::CollapsingHeader("Bloom", ImGuiTreeNodeFlags_DefaultOpen)) {
         bool enabled = renderer.isBloomEnabled();
         if (ImGui::Checkbox("Enable", &enabled))

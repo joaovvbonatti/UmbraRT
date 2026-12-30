@@ -18,8 +18,9 @@ void Renderer::render(Scene& scene) {
     const GLuint hdrTexture = computePass.execute(gpuScene, scene, viewportWidth, viewportHeight);
     const int width = computePass.getWidth();
     const int height = computePass.getHeight();
-    const GLuint bloomTexture = bloomPass.execute(hdrTexture, width, height);
-    renderTexture = postProcessPass.execute(hdrTexture, bloomTexture, width, height,
+    const GLuint denoisedTexture = denoiserPass.execute(hdrTexture, width, height);
+    const GLuint bloomTexture = bloomPass.execute(denoisedTexture, width, height);
+    renderTexture = postProcessPass.execute(denoisedTexture, bloomTexture, width, height,
                                              bloomPass.getStrength());
     scene.markClean();
 }

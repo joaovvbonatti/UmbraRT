@@ -2,6 +2,7 @@
 
 #include "renderer/BloomPass.h"
 #include "renderer/ComputePass.h"
+#include "renderer/DenoiserPass.h"
 #include "renderer/GpuScene.h"
 #include "renderer/PostProcessPass.h"
 #include "glad/gl.h"
@@ -20,6 +21,12 @@ public:
     float getRenderScale() const { return computePass.getRenderScale(); }
     void setMaxPathDepth(int depth) { computePass.setMaxPathDepth(depth); }
     int getMaxPathDepth() const { return computePass.getMaxPathDepth(); }
+    void setDenoiserEnabled(bool enabled) { denoiserPass.setEnabled(enabled); }
+    bool isDenoiserEnabled() const { return denoiserPass.isEnabled(); }
+    void setDenoiserSigmaColor(float sigma) { denoiserPass.setSigmaColor(sigma); }
+    float getDenoiserSigmaColor() const { return denoiserPass.getSigmaColor(); }
+    void setDenoiserIterations(int iterations) { denoiserPass.setIterations(iterations); }
+    int getDenoiserIterations() const { return denoiserPass.getIterations(); }
     void setBloomEnabled(bool enabled) { bloomPass.setEnabled(enabled); }
     bool isBloomEnabled() const { return bloomPass.isEnabled(); }
     void setBloomThreshold(float threshold) { bloomPass.setThreshold(threshold); }
@@ -46,6 +53,7 @@ private:
     GLuint renderTexture = 0;
     GpuScene gpuScene;
     ComputePass computePass;
+    DenoiserPass denoiserPass;
     BloomPass bloomPass;
     PostProcessPass postProcessPass;
     bool showBVH = false;
