@@ -4,10 +4,18 @@ layout(local_size_x = 16, local_size_y = 16) in;
 layout(rgba32f, binding = 0) readonly uniform image2D uHdrImage;
 layout(rgba16f, binding = 1) readonly uniform image2D uBloomImage;
 layout(rgba8, binding = 2) writeonly uniform image2D uDisplayImage;
+// Debug-view G-buffer (see ComputePass): hit position + ray distance in
+// alpha (-1 = miss), and geometric normal. Only read in Depth/Normal
+// view modes.
+layout(rgba32f, binding = 3) readonly uniform image2D uPositionImage;
+layout(rgba16f, binding = 4) readonly uniform image2D uNormalImage;
 
 uniform float uBloomStrength;
 uniform int uUseBloom;
 uniform float uChromaticAberration;
+// 0 = final composite, 1 = raw accumulated radiance, 2 = depth, 3 = normal.
+uniform int uViewMode;
+uniform float uDepthFar; // distance mapped to black in the Depth view
 
 vec3 loadClamped(ivec2 pixel) {
     pixel = clamp(pixel, ivec2(0), imageSize(uBloomImage) - 1);
@@ -23,6 +31,16 @@ vec3 sampleBilinear(ivec2 destPixel) {
     vec3 top = mix(loadClamped(base), loadClamped(base + ivec2(1, 0)), fraction.x);
     vec3 bottom = mix(loadClamped(base + ivec2(0, 1)), loadClamped(base + ivec2(1, 1)), fraction.x);
     return mix(top, bottom, fraction.y);
+}
+
+vec4 loadPositionClamped(ivec2 pixel) {
+    pixel = clamp(pixel, ivec2(0), imageSize(uPositionImage) - 1);
+    return imageLoad(uPositionImage, pixel);
+}
+
+vec3 loadNormalClamped(ivec2 pixel) {
+    pixel = clamp(pixel, ivec2(0), imageSize(uNormalImage) - 1);
+    return imageLoad(uNormalImage, pixel).rgb;
 }
 
 vec3 loadHdrClamped(ivec2 pixel) {
@@ -51,8 +69,29 @@ void main() {
     if (any(greaterThanEqual(pixel, imageSize(uDisplayImage))))
         return;
 
+    // Debug views bypass the final composite below. Depth is log-scaled
+    // (near = white, far/sky = black); normals are remapped to [0,1]
+    // (misses, stored as zero, show black).
+    if (uViewMode == 2) {
+        float distance = loadPositionClamped(pixel).a;
+        float shade = distance >= 0.0
+            ? 1.0 - clamp(log(1.0 + distance) / log(1.0 + uDepthFar), 0.0, 1.0)
+            : 0.0;
+        imageStore(uDisplayImage, pixel, vec4(vec3(shade), 1.0));
+        return;
+    }
+    if (uViewMode == 3) {
+        vec3 normal = loadNormalClamped(pixel);
+        vec3 color = dot(normal, normal) < 1e-4 ? vec3(0.0) : normal * 0.5 + 0.5;
+        imageStore(uDisplayImage, pixel, vec4(color, 1.0));
+        return;
+    }
+
     vec3 color;
-    if (uChromaticAberration > 0.0) {
+    if (uViewMode == 1) {
+        // Raw accumulated radiance: no CA, no bloom (tonemapped below).
+        color = imageLoad(uHdrImage, pixel).rgb;
+    } else if (uChromaticAberration > 0.0) {
         // Lateral CA: displace R/B radially from the image centre (in
         // pixels, scaled by the image size so the amount is resolution
         // independent); G stays centred.
@@ -68,8 +107,8 @@ void main() {
     }
 
     // Bloom is added centred: it is already blurred, so fringing it would
-    // be imperceptible.
-    if (uUseBloom != 0)
+    // be imperceptible. (Skipped above in the Radiance view.)
+    if (uViewMode == 0 && uUseBloom != 0)
         color += sampleBilinear(pixel) * uBloomStrength;
 
     vec3 toneMapped = color / (vec3(1.0) + color);

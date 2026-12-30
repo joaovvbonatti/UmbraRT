@@ -5,6 +5,16 @@
 void PostProcessPanel::draw(Renderer& renderer) {
     ImGui::Begin("Post-Processing");
 
+    if (ImGui::CollapsingHeader("View", ImGuiTreeNodeFlags_DefaultOpen)) {
+        const char* modes[] = {"Final", "Radiance", "Depth", "Normal"};
+        int currentMode = static_cast<int>(renderer.getViewMode());
+        if (ImGui::Combo("Mode", &currentMode, modes, 4))
+            renderer.setViewMode(static_cast<Renderer::ViewMode>(currentMode));
+        float depthFar = renderer.getDepthFar();
+        if (ImGui::SliderFloat("Depth Far", &depthFar, 1.0f, 200.0f, "%.0f"))
+            renderer.setDepthFar(depthFar);
+    }
+
     if (ImGui::CollapsingHeader("Denoiser (Bilateral)", ImGuiTreeNodeFlags_DefaultOpen)) {
         bool enabled = renderer.isDenoiserEnabled();
         if (ImGui::Checkbox("Enable", &enabled))

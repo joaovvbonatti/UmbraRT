@@ -18,12 +18,22 @@ void Renderer::render(Scene& scene) {
     const GLuint hdrTexture = computePass.execute(gpuScene, scene, viewportWidth, viewportHeight);
     const int width = computePass.getWidth();
     const int height = computePass.getHeight();
-    const GLuint denoisedTexture = denoiserPass.execute(
-        hdrTexture, computePass.getPrimaryPositionTexture(), computePass.getPrimaryNormalTexture(),
-        computePass.getPrimaryAlbedoTexture(), computePass.getVarianceTexture(), width, height);
-    const GLuint bloomTexture = bloomPass.execute(denoisedTexture, width, height);
-    renderTexture = postProcessPass.execute(denoisedTexture, bloomTexture, width, height,
-                                             bloomPass.getStrength());
+    // Debug views (Radiance/Depth/Normal) show the buffers as traced:
+    // skip the denoiser and bloom entirely and feed PostProcessPass the
+    // raw accumulation plus the G-buffer textures it visualizes.
+    const bool showFinal = postProcessPass.getViewMode() == PostProcessPass::ViewMode::Final;
+    GLuint denoisedTexture = hdrTexture;
+    GLuint bloomTexture = 0;
+    if (showFinal) {
+        denoisedTexture = denoiserPass.execute(
+            hdrTexture, computePass.getPrimaryPositionTexture(),
+            computePass.getPrimaryNormalTexture(), computePass.getPrimaryAlbedoTexture(),
+            computePass.getVarianceTexture(), width, height);
+        bloomTexture = bloomPass.execute(denoisedTexture, width, height);
+    }
+    renderTexture = postProcessPass.execute(
+        denoisedTexture, bloomTexture, width, height, bloomPass.getStrength(),
+        computePass.getPrimaryPositionTexture(), computePass.getPrimaryNormalTexture());
     scene.markClean();
 }
 

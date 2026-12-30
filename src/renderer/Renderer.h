@@ -9,6 +9,8 @@
 
 class Renderer {
 public:
+    using ViewMode = PostProcessPass::ViewMode;
+
     void render(Scene& scene);
 
     GLuint getRenderTexture() const { return renderTexture; }
@@ -49,6 +51,10 @@ public:
     float getBloomRadius() const { return bloomPass.getRadius(); }
     void setChromaticAberration(float amount) { postProcessPass.setChromaticAberration(amount); }
     float getChromaticAberration() const { return postProcessPass.getChromaticAberration(); }
+    void setViewMode(ViewMode mode) { postProcessPass.setViewMode(mode); }
+    ViewMode getViewMode() const { return postProcessPass.getViewMode(); }
+    void setDepthFar(float value) { postProcessPass.setDepthFar(value); }
+    float getDepthFar() const { return postProcessPass.getDepthFar(); }
     const BVHNode* getBVHRoot() const { return gpuScene.getBVHRoot(); }
     int getBVHMaxDepth() const { return gpuScene.getBVHMaxDepth(); }
     const Camera& getCamera() const { return lastCamera; }
