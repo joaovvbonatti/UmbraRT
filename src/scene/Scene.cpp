@@ -169,8 +169,36 @@ Scene cornell() {
 
 Scene dragonScene() {
     Scene scene;
-    scene.primitives.emplace_back(Plane{at(glm::vec3(0.0f)), glm::vec3(0.0f, 1.0f, 0.0f),
-        Material(Material::DIFFUSE, glm::vec3(0.65f), 0.0f, 0.0f, 0.0f)});
+
+    // Checker floor alternating two metals: polished light silver against
+    // matte dark metal, so the roughness contrast reads in the reflections
+    // (same floor as primitiveShowcase()).
+    scene.primitives.emplace_back(Plane{
+        at(glm::vec3(0.0f, 0.0f, 0.0f)), glm::vec3(0.0f, 1.0f, 0.0f),
+        Material(Material::METAL, glm::vec3(0.82f, 0.83f, 0.86f), 0.08f, 0.0f, 1.5f),
+        true, 1.5f,
+        Material(Material::METAL, glm::vec3(0.32f, 0.33f, 0.36f), 0.85f, 0.0f, 1.5f)});
+
+    Model dragon = ModelLoader::load("assets/dragon.obj");
+    dragon.material = Material(Material::METAL, glm::vec3(0.914f, 0.639f, 0.533f), 0.15f, 0.0f, 1.5f);
+    dragon.overrideMeshMaterials = true;
+    // y = 3.02 puts the lowest source vertex (y = -60.43 at scale 0.05)
+    // exactly on the floor instead of sunk into it.
+    dragon.transform = glm::translate(glm::mat4(1.0f), glm::vec3(5.0f, 3.02f, 0.0f))
+        * glm::scale(glm::mat4(1.0f), glm::vec3(0.05f));
+    scene.models.push_back(std::move(dragon));
+
+    // Rectangular area light floating above the dragon (world x/z bounds
+    // roughly [0, 10] x [-2, 2], top at y ~6.6): a thin emissive box so it
+    // is sampled as an area light, like the skylight in primitiveShowcase().
+    scene.primitives.emplace_back(Box{at(glm::vec3(5.0f, 9.5f, 0.0f)), glm::vec3(7.0f, 0.08f, 4.0f),
+        Material(Material::DIFFUSE, glm::vec3(1.0f, 0.88f, 0.68f), 0.0f, 20.0f, 1.5f)});
+
+    scene.camera.position = glm::vec3(-10.0f, 5.0f, 0.0f);
+    scene.camera.yaw = 0.0f;
+    scene.camera.updateVectors();
+
+    scene.buildTriangles();
     return scene;
 }
 

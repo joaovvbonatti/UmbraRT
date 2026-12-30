@@ -6,7 +6,7 @@
 
 Application::Application()
     : window(1600, 900),
-      scene(metalSpheresScene()),
+      scene(dragonScene()),
       input(window.getHandle(), scene.camera),
       ui(window.getHandle()),
       lastFrame(static_cast<float>(glfwGetTime())),
