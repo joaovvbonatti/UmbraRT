@@ -352,7 +352,13 @@ bool SceneEditorPanel::draw(Scene& scene) {
         ImGui::EndPopup();
     }
 
-    changed |= drawPrimitiveSection<Sphere>(scene, "Spheres", "Sphere", drawSphereEditor);
+    // All primitives live under one collapsible group; the per-type
+    // sections inside it keep listing/editing each primitive as before.
+    const std::string primitivesHeader =
+        "Primitives (" + std::to_string(scene.primitives.size()) + ")";
+    if (ImGui::CollapsingHeader(primitivesHeader.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
+        ImGui::Indent();
+        changed |= drawPrimitiveSection<Sphere>(scene, "Spheres", "Sphere", drawSphereEditor);
     changed |= drawPrimitiveSection<Box>(scene, "Boxes", "Box", drawBoxEditor);
     changed |= drawPrimitiveSection<Plane>(scene, "Planes", "Plane", drawPlaneEditor);
     changed |= drawPrimitiveSection<Cylinder>(scene, "Cylinders", "Cylinder", drawCylinderEditor);
@@ -372,6 +378,8 @@ bool SceneEditorPanel::draw(Scene& scene) {
     changed |= drawPrimitiveSection<ConeFrustum>(scene, "Cone frustums", "ConeFrustum", drawConeFrustumEditor);
     changed |= drawPrimitiveSection<TruncatedPrism>(scene, "Truncated prisms", "TruncatedPrism", drawTruncatedPrismEditor);
     changed |= drawPrimitiveSection<RoundedBox>(scene, "Rounded boxes", "RoundedBox", drawRoundedBoxEditor);
+        ImGui::Unindent();
+    }
 
     if (ImGui::CollapsingHeader("Models")) {
         ImGui::InputText("OBJ path", modelPath, sizeof(modelPath));
