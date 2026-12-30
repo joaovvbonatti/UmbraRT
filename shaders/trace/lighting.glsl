@@ -115,10 +115,16 @@ vec3 applyFog(vec3 radiance, float distance) {
     return mix(radiance, uFogColor, factor);
 }
 
-vec3 traceDiffusePath(Ray ray, inout Sampler sampler) {
+vec3 traceDiffusePath(Ray ray, inout Sampler sampler, out PrimaryHit primaryHit) {
     vec3 throughput = vec3(1.0);
     vec3 radiance = vec3(0.0);
-    float primaryDistance = -1.0; // -1 = primary ray missed (sky, unfogged)
+    // -1 = primary ray missed (sky, unfogged); also the G-buffer sentinel.
+    primaryHit.position = vec3(0.0);
+    primaryHit.normal = vec3(0.0);
+    primaryHit.albedo = vec3(0.0);
+    primaryHit.distance = -1.0;
+    primaryHit.roughness = 0.0;
+    primaryHit.emission = 0.0;
 
     int diffuseBounceCount = 0;
     vec3 previousPosition = vec3(0.0);
@@ -129,8 +135,14 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler) {
             radiance += throughput * skyRadiance(ray.direction);
             break;
         }
-        if (depth == 0)
-            primaryDistance = hit.t;
+        if (depth == 0) {
+            primaryHit.position = hit.position;
+            primaryHit.normal = normalize(hit.normal);
+            primaryHit.albedo = hit.albedo;
+            primaryHit.distance = hit.t;
+            primaryHit.roughness = hit.roughness;
+            primaryHit.emission = hit.emission;
+        }
 
         if (hit.emission > 0.0) {
             float misWeight = 1.0;
@@ -216,7 +228,7 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler) {
         }
     }
 
-    return primaryDistance >= 0.0 ? applyFog(radiance, primaryDistance) : radiance;
+    return primaryHit.distance >= 0.0 ? applyFog(radiance, primaryHit.distance) : radiance;
 }
 
 vec3 clampSampleLuminance(vec3 radiance) {

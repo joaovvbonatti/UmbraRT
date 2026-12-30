@@ -16,6 +16,17 @@ struct HitInfo {
     bool hit;
 };
 
+// First-hit surface data of the primary ray, exported as G-buffer AOVs
+// for the denoiser. distance = -1 (everything else zero) on a miss.
+struct PrimaryHit {
+    vec3 position;
+    vec3 normal;
+    vec3 albedo;
+    float distance;
+    float roughness;
+    float emission;
+};
+
 struct LightSample {
     vec3 position;
     vec3 normal;

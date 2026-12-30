@@ -3,22 +3,84 @@
 layout(local_size_x = 16, local_size_y = 16) in;
 layout(rgba32f, binding = 0) readonly uniform image2D uSource;
 layout(rgba32f, binding = 1) writeonly uniform image2D uDest;
+// Primary-hit G-buffer (see ComputePass): position xyz + ray distance
+// alpha (-1 = miss), normal xyz + roughness alpha, albedo rgb + emission
+// alpha. Clean (noise-free) guides, unlike the radiance itself, so they
+// carry the edge stopping.
+layout(rgba32f, binding = 2) readonly uniform image2D uPosition;
+layout(rgba16f, binding = 3) readonly uniform image2D uNormal;
+layout(rgba16f, binding = 4) readonly uniform image2D uAlbedo;
+// Per-channel variance of the accumulated mean (see compute.comp), used
+// to widen the color range kernel where the estimate is actually noisy
+// and to blend the final result back toward the unfiltered image where
+// it has already converged.
+layout(rgba32f, binding = 5) readonly uniform image2D uVariance;
+// Accumulated (unfiltered) radiance, bound for the final-iteration blend.
+layout(rgba32f, binding = 6) readonly uniform image2D uOriginal;
 
-uniform int uStep;          // à trous dilation for this iteration (1, 2, 4, ...)
-uniform float uSigmaColor;  // sigma of the range kernel, on log luminance
+uniform int uStep;            // à trous dilation for this iteration (1, 2, 4, ...)
+uniform int uFinalIteration;  // 1 on the last iteration: blend by variance
+uniform float uSigmaColor;    // floor sigma of the color kernel, on log luminance
+uniform float uSigmaNormal;   // range sigma on the normal difference
+uniform float uSigmaPlane;    // range sigma on the relative plane deviation
+uniform float uSigmaAlbedo;   // range sigma on the albedo difference
+uniform float uSigmaRoughness; // range sigma on the roughness difference
+uniform float uSigmaEmission; // range sigma on log emission
+uniform float uVarianceScale; // scales both variance-driven adaptations
 
-vec3 loadClamped(ivec2 pixel) {
-    ivec2 size = imageSize(uSource);
-    pixel = clamp(pixel, ivec2(0), size - 1);
+const vec3 LUMINANCE_WEIGHTS = vec3(0.2126, 0.7152, 0.0722);
+
+// One loader per image: GLSL will not pass differently-formatted
+// readonly images through a shared image2D parameter.
+vec3 loadSource(ivec2 pixel) {
+    pixel = clamp(pixel, ivec2(0), imageSize(uSource) - 1);
     return imageLoad(uSource, pixel).rgb;
+}
+
+struct Guide {
+    vec3 position;
+    float distance;
+    vec3 normal;
+    float roughness;
+    vec3 albedo;
+    float emission;
+    vec3 variance; // per-channel variance of the mean
+};
+
+Guide loadGuide(ivec2 pixel) {
+    pixel = clamp(pixel, ivec2(0), imageSize(uPosition) - 1);
+    Guide guide;
+    vec4 positionDistance = imageLoad(uPosition, pixel);
+    guide.position = positionDistance.rgb;
+    guide.distance = positionDistance.a;
+    vec4 normalRoughness = imageLoad(uNormal, pixel);
+    guide.normal = normalRoughness.rgb;
+    guide.roughness = normalRoughness.a;
+    vec4 albedoEmission = imageLoad(uAlbedo, pixel);
+    guide.albedo = albedoEmission.rgb;
+    guide.emission = albedoEmission.a;
+    guide.variance = imageLoad(uVariance, pixel).rgb;
+    return guide;
+}
+
+vec3 loadOriginal(ivec2 pixel) {
+    pixel = clamp(pixel, ivec2(0), imageSize(uOriginal) - 1);
+    return imageLoad(uOriginal, pixel).rgb;
 }
 
 // HDR-safe range distance: relative (log) luminance difference instead of
 // an absolute color difference, whose scale varies hugely between shadow
 // and emitter pixels. The floor keeps near-black pixels comparable.
 float logLuminance(vec3 color) {
-    float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
-    return log(luminance + 0.05);
+    return log(dot(color, LUMINANCE_WEIGHTS) + 0.05);
+}
+
+// Relative standard deviation of a pixel's mean estimate, from its
+// per-channel variance of the mean (log-domain approximation).
+float relativeStdDev(vec3 color, vec3 variance) {
+    float lumVar = max(dot(variance, LUMINANCE_WEIGHTS), 0.0);
+    float lum = max(dot(color, LUMINANCE_WEIGHTS), 0.0);
+    return sqrt(lumVar) / (lum + 0.05);
 }
 
 void main() {
@@ -26,24 +88,81 @@ void main() {
     if (any(greaterThanEqual(pixel, imageSize(uDest))))
         return;
 
-    vec3 center = loadClamped(pixel);
+    vec3 center = loadSource(pixel);
     float centerLogLum = logLuminance(center);
-    float invTwoSigmaSq = 1.0 / (2.0 * uSigmaColor * uSigmaColor);
+    Guide centerGuide = loadGuide(pixel);
+    bool centerMiss = centerGuide.distance < 0.0;
+    float centerRelStd = relativeStdDev(center, centerGuide.variance);
+
+    float invTwoNormalSq = 1.0 / (2.0 * uSigmaNormal * uSigmaNormal);
+    float invTwoPlaneSq = 1.0 / (2.0 * uSigmaPlane * uSigmaPlane);
+    float invTwoAlbedoSq = 1.0 / (2.0 * uSigmaAlbedo * uSigmaAlbedo);
+    float invTwoRoughnessSq = 1.0 / (2.0 * uSigmaRoughness * uSigmaRoughness);
+    float invTwoEmissionSq = 1.0 / (2.0 * uSigmaEmission * uSigmaEmission);
 
     vec3 sum = vec3(0.0);
     float weightSum = 0.0;
     for (int dy = -1; dy <= 1; ++dy) {
         for (int dx = -1; dx <= 1; ++dx) {
-            vec3 sampleColor = loadClamped(pixel + ivec2(dx, dy) * uStep);
+            ivec2 samplePixel = pixel + ivec2(dx, dy) * uStep;
+            vec3 sampleColor = loadSource(samplePixel);
+            Guide sampleGuide = loadGuide(samplePixel);
+            bool sampleMiss = sampleGuide.distance < 0.0;
+
             float spatialDistSq = float(dx * dx + dy * dy);
-            float spatialWeight = exp(-spatialDistSq * 0.5); // sigma_s = 1 tap
+            float weight = exp(-spatialDistSq * 0.5); // sigma_s = 1 tap
+
+            // Never blur sky into geometry or vice versa.
+            if (centerMiss != sampleMiss) {
+                weight = 0.0;
+            } else if (!centerMiss) {
+                vec3 normalDiff = sampleGuide.normal - centerGuide.normal;
+                weight *= exp(-dot(normalDiff, normalDiff) * invTwoNormalSq);
+
+                // Plane-aware depth: deviation of the sample position
+                // from the center pixel's tangent plane, relative to its
+                // ray distance. Zero for any tap on the same (possibly
+                // oblique) plane, at any dilation step.
+                float planeDeviation = abs(dot(sampleGuide.position - centerGuide.position,
+                                                 centerGuide.normal))
+                    / max(centerGuide.distance, 1e-3);
+                weight *= exp(-planeDeviation * planeDeviation * invTwoPlaneSq);
+
+                vec3 albedoDiff = sampleGuide.albedo - centerGuide.albedo;
+                weight *= exp(-dot(albedoDiff, albedoDiff) * invTwoAlbedoSq);
+
+                float roughnessDiff = sampleGuide.roughness - centerGuide.roughness;
+                weight *= exp(-roughnessDiff * roughnessDiff * invTwoRoughnessSq);
+
+                float emissionDiff = log(max(sampleGuide.emission, 0.0) + 0.05)
+                    - log(max(centerGuide.emission, 0.0) + 0.05);
+                weight *= exp(-emissionDiff * emissionDiff * invTwoEmissionSq);
+            }
+
+            // Variance-adaptive color term: the log-luminance sigma widens
+            // by the pair's relative uncertainty, so noise on one surface
+            // is filtered across while a luminance edge well beyond the
+            // estimation error (e.g. a hard shadow) still stops the blur.
+            float sampleRelStd = relativeStdDev(sampleColor, sampleGuide.variance);
+            float relVarSum = centerRelStd * centerRelStd + sampleRelStd * sampleRelStd;
+            float sigmaColorSq = uSigmaColor * uSigmaColor
+                + uVarianceScale * uVarianceScale * relVarSum;
             float lumDiff = logLuminance(sampleColor) - centerLogLum;
-            float rangeWeight = exp(-lumDiff * lumDiff * invTwoSigmaSq);
-            float weight = spatialWeight * rangeWeight;
+            weight *= exp(-lumDiff * lumDiff / (2.0 * sigmaColorSq));
+
             sum += sampleColor * weight;
             weightSum += weight;
         }
     }
 
-    imageStore(uDest, pixel, vec4(sum / max(weightSum, 1e-6), 1.0));
+    vec3 filtered = sum / max(weightSum, 1e-6);
+
+    // Final iteration: converged pixels (tiny relative variance) keep the
+    // accumulated original almost untouched; noisy ones take the filter.
+    if (uFinalIteration != 0) {
+        float blend = clamp(centerRelStd * uVarianceScale, 0.0, 1.0);
+        filtered = mix(loadOriginal(pixel), filtered, blend);
+    }
+
+    imageStore(uDest, pixel, vec4(filtered, 1.0));
 }

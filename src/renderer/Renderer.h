@@ -25,6 +25,18 @@ public:
     bool isDenoiserEnabled() const { return denoiserPass.isEnabled(); }
     void setDenoiserSigmaColor(float sigma) { denoiserPass.setSigmaColor(sigma); }
     float getDenoiserSigmaColor() const { return denoiserPass.getSigmaColor(); }
+    void setDenoiserSigmaNormal(float sigma) { denoiserPass.setSigmaNormal(sigma); }
+    float getDenoiserSigmaNormal() const { return denoiserPass.getSigmaNormal(); }
+    void setDenoiserSigmaPlane(float sigma) { denoiserPass.setSigmaPlane(sigma); }
+    float getDenoiserSigmaPlane() const { return denoiserPass.getSigmaPlane(); }
+    void setDenoiserSigmaAlbedo(float sigma) { denoiserPass.setSigmaAlbedo(sigma); }
+    float getDenoiserSigmaAlbedo() const { return denoiserPass.getSigmaAlbedo(); }
+    void setDenoiserSigmaRoughness(float sigma) { denoiserPass.setSigmaRoughness(sigma); }
+    float getDenoiserSigmaRoughness() const { return denoiserPass.getSigmaRoughness(); }
+    void setDenoiserSigmaEmission(float sigma) { denoiserPass.setSigmaEmission(sigma); }
+    float getDenoiserSigmaEmission() const { return denoiserPass.getSigmaEmission(); }
+    void setDenoiserVarianceScale(float scale) { denoiserPass.setVarianceScale(scale); }
+    float getDenoiserVarianceScale() const { return denoiserPass.getVarianceScale(); }
     void setDenoiserIterations(int iterations) { denoiserPass.setIterations(iterations); }
     int getDenoiserIterations() const { return denoiserPass.getIterations(); }
     void setBloomEnabled(bool enabled) { bloomPass.setEnabled(enabled); }

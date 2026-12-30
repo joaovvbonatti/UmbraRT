@@ -67,6 +67,18 @@ void ComputePass::resize(int newWidth, int newHeight) {
     replacement[1] = GpuTexture(newWidth, newHeight, params);
     accumulationTextures = std::move(replacement);
 
+    std::array<GpuTexture, 2> secondMomentReplacement;
+    secondMomentReplacement[0] = GpuTexture(newWidth, newHeight, params);
+    secondMomentReplacement[1] = GpuTexture(newWidth, newHeight, params);
+    secondMomentTextures = std::move(secondMomentReplacement);
+
+    // G-buffer AOVs and the variance share the accumulation size
+    // (see compute.comp bindings 2-4 and 7).
+    primaryPositionTexture = GpuTexture(newWidth, newHeight, params);
+    primaryNormalTexture = GpuTexture(newWidth, newHeight);
+    primaryAlbedoTexture = GpuTexture(newWidth, newHeight);
+    varianceTexture = GpuTexture(newWidth, newHeight, params);
+
     width = newWidth;
     height = newHeight;
     resetAccumulation();
@@ -85,6 +97,12 @@ GLuint ComputePass::execute(const GpuScene& gpuScene, const Scene& scene, int ne
     const int outputIndex = 1 - currentAccumulationIndex;
     glBindImageTexture(0, accumulationTextures[outputIndex].get(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     glBindImageTexture(1, accumulationTextures[currentAccumulationIndex].get(), 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
+    glBindImageTexture(2, primaryPositionTexture.get(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    glBindImageTexture(3, primaryNormalTexture.get(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+    glBindImageTexture(4, primaryAlbedoTexture.get(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+    glBindImageTexture(5, secondMomentTextures[currentAccumulationIndex].get(), 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
+    glBindImageTexture(6, secondMomentTextures[outputIndex].get(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    glBindImageTexture(7, varianceTexture.get(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     glUniform2i(uniformLocations[UResolution], width, height);
     glUniform1i(uniformLocations[UPrimitiveCount], gpuScene.getPrimitiveCount());
     glUniform1i(uniformLocations[UPlaneCount], gpuScene.getPlaneCount());
@@ -115,6 +133,12 @@ GLuint ComputePass::execute(const GpuScene& gpuScene, const Scene& scene, int ne
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
     glBindImageTexture(0, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     glBindImageTexture(1, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
+    glBindImageTexture(2, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    glBindImageTexture(3, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+    glBindImageTexture(4, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+    glBindImageTexture(5, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
+    glBindImageTexture(6, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    glBindImageTexture(7, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     currentAccumulationIndex = outputIndex;
     ++sampleCount;
     return accumulationTextures[currentAccumulationIndex].get();

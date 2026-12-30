@@ -3,6 +3,20 @@
 layout(local_size_x = 16, local_size_y = 16) in;
 layout(rgba32f, binding = 0) uniform writeonly image2D outputImage;
 layout(rgba32f, binding = 1) uniform readonly image2D previousAccumulation;
+// Primary-hit G-buffer AOVs for the denoiser. Written (not accumulated)
+// every frame from the current sample: they describe geometry, and
+// averaged normals/albedos would smear across silhouettes. The hit
+// position packs the ray distance in alpha; roughness rides in the
+// normal's alpha and emission in the albedo's (see PrimaryHit).
+layout(rgba32f, binding = 2) uniform writeonly image2D primaryPositionImage;
+layout(rgba16f, binding = 3) uniform writeonly image2D primaryNormalImage;
+layout(rgba16f, binding = 4) uniform writeonly image2D primaryAlbedoImage;
+// Running second moment E[x^2] of the (clamped) sample radiance,
+// ping-ponged alongside the mean accumulation, plus its derived
+// per-channel variance of the mean exported for the denoiser.
+layout(rgba32f, binding = 5) uniform readonly image2D previousSecondMoment;
+layout(rgba32f, binding = 6) uniform writeonly image2D secondMomentImage;
+layout(rgba32f, binding = 7) uniform writeonly image2D varianceImage;
 
 #include "trace/scene_data.glsl"
 #include "trace/sampler.glsl"
@@ -26,14 +40,32 @@ void main() {
     sampler.sobolValue1 = sobolBits(sampleIndex, 1u);
     sampler.dimension = 0u;
     Ray ray = generatePrimaryRay(pixel, sampler);
-    vec3 sampleRadiance = traceDiffusePath(ray, sampler);
+    PrimaryHit primaryHit;
+    vec3 sampleRadiance = traceDiffusePath(ray, sampler, primaryHit);
     sampleRadiance = clampSampleLuminance(sampleRadiance);
 
     vec3 accumulatedRadiance = sampleRadiance;
+    vec3 accumulatedSecondMoment = sampleRadiance * sampleRadiance;
     if (uSampleCount > 1) {
         vec3 previousRadiance = imageLoad(previousAccumulation, pixel).rgb;
         accumulatedRadiance = previousRadiance +
             (sampleRadiance - previousRadiance) / float(uSampleCount);
+        vec3 previousSecondMomentValue = imageLoad(previousSecondMoment, pixel).rgb;
+        accumulatedSecondMoment = previousSecondMomentValue +
+            (accumulatedSecondMoment - previousSecondMomentValue) / float(uSampleCount);
     }
     imageStore(outputImage, pixel, vec4(accumulatedRadiance, 1.0));
+    imageStore(secondMomentImage, pixel, vec4(accumulatedSecondMoment, 1.0));
+
+    // Variance of the running mean: E[x^2]-E[x]^2 over (N-1). At N=1 it is
+    // undefined; fall back to E[x^2] itself so the denoiser still treats
+    // the first frame as fully noisy instead of converged.
+    vec3 varianceOfMean = uSampleCount > 1
+        ? max(accumulatedSecondMoment - accumulatedRadiance * accumulatedRadiance, vec3(0.0)) / float(uSampleCount - 1)
+        : accumulatedSecondMoment;
+    imageStore(varianceImage, pixel, vec4(varianceOfMean, 0.0));
+
+    imageStore(primaryPositionImage, pixel, vec4(primaryHit.position, primaryHit.distance));
+    imageStore(primaryNormalImage, pixel, vec4(primaryHit.normal, primaryHit.roughness));
+    imageStore(primaryAlbedoImage, pixel, vec4(primaryHit.albedo, primaryHit.emission));
 }

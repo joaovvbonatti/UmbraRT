@@ -10,8 +10,26 @@ void PostProcessPanel::draw(Renderer& renderer) {
         if (ImGui::Checkbox("Enable", &enabled))
             renderer.setDenoiserEnabled(enabled);
         float sigmaColor = renderer.getDenoiserSigmaColor();
-        if (ImGui::SliderFloat("Sigma Color", &sigmaColor, 0.05f, 1.5f, "%.2f"))
+        if (ImGui::SliderFloat("Sigma Color", &sigmaColor, 0.05f, 3.0f, "%.2f"))
             renderer.setDenoiserSigmaColor(sigmaColor);
+        float sigmaNormal = renderer.getDenoiserSigmaNormal();
+        if (ImGui::SliderFloat("Sigma Normal", &sigmaNormal, 0.05f, 2.0f, "%.2f"))
+            renderer.setDenoiserSigmaNormal(sigmaNormal);
+        float sigmaPlane = renderer.getDenoiserSigmaPlane();
+        if (ImGui::SliderFloat("Sigma Plane", &sigmaPlane, 0.01f, 1.0f, "%.3f"))
+            renderer.setDenoiserSigmaPlane(sigmaPlane);
+        float sigmaAlbedo = renderer.getDenoiserSigmaAlbedo();
+        if (ImGui::SliderFloat("Sigma Albedo", &sigmaAlbedo, 0.01f, 1.0f, "%.2f"))
+            renderer.setDenoiserSigmaAlbedo(sigmaAlbedo);
+        float sigmaRoughness = renderer.getDenoiserSigmaRoughness();
+        if (ImGui::SliderFloat("Sigma Roughness", &sigmaRoughness, 0.01f, 1.0f, "%.2f"))
+            renderer.setDenoiserSigmaRoughness(sigmaRoughness);
+        float sigmaEmission = renderer.getDenoiserSigmaEmission();
+        if (ImGui::SliderFloat("Sigma Emission", &sigmaEmission, 0.05f, 2.0f, "%.2f"))
+            renderer.setDenoiserSigmaEmission(sigmaEmission);
+        float varianceScale = renderer.getDenoiserVarianceScale();
+        if (ImGui::SliderFloat("Variance Scale", &varianceScale, 0.0f, 3.0f, "%.2f"))
+            renderer.setDenoiserVarianceScale(varianceScale);
         int iterations = renderer.getDenoiserIterations();
         if (ImGui::SliderInt("Iterations", &iterations, 1, 6))
             renderer.setDenoiserIterations(iterations);
