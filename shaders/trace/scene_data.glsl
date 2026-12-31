@@ -42,6 +42,7 @@ layout(std430, binding = 4) readonly buffer EmitterBuffer { EmitterRef emitters[
 layout(std430, binding = 5) readonly buffer BVHPrimitiveBuffer { BVHPrimitiveRef bvhPrimitives[]; };
 
 uniform ivec2 uResolution;
+uniform ivec2 uTileOffset;
 uniform int uPrimitiveCount;
 uniform int uPlaneCount;
 uniform int uTriangleCount;

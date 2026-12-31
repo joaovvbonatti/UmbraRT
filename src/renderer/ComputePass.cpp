@@ -12,7 +12,7 @@ ComputePass::ComputePass()
         "uMaxSampleLuminance", "uCameraPosition", "uCameraForward", "uCameraRight",
         "uCameraUp", "uCameraScale", "uSkyColor", "uSkyHorizon", "uSkyIntensity",
         "uMaxPathDepth", "uFogEnabled", "uFogColor", "uFogStart", "uFogEnd",
-        "uApertureRadius", "uFocusDistance"
+        "uApertureRadius", "uFocusDistance", "uTileOffset"
     };
     for (int i = 0; i < UniformCount; ++i)
         uniformLocations[i] = program.uniformLocation(uniformNames[i]);
@@ -128,8 +128,18 @@ GLuint ComputePass::execute(const GpuScene& gpuScene, const Scene& scene, int ne
     glUniform1f(uniformLocations[UFogEnd], scene.fogEnd);
     glUniform1f(uniformLocations[UApertureRadius], std::max(scene.camera.apertureRadius, 0.0f));
     glUniform1f(uniformLocations[UFocusDistance], std::max(scene.camera.focusDistance, 0.001f));
-    glDispatchCompute((static_cast<GLuint>(width) + 15) / 16,
-                      (static_cast<GLuint>(height) + 15) / 16, 1);
+    // Dispatch in horizontal bands with a finish between them: each band
+    // is its own short GPU job, so a heavy scene at full render scale
+    // cannot keep the GPU busy in one dispatch long enough to trip the
+    // driver watchdog (which presents as a crash). Bands write disjoint
+    // rows, so the accumulated result is identical to a full dispatch.
+    for (int y = 0; y < height; y += kTileRows) {
+        const int bandHeight = std::min(kTileRows, height - y);
+        glUniform2i(uniformLocations[UTileOffset], 0, y);
+        glDispatchCompute((static_cast<GLuint>(width) + 15) / 16,
+                          (static_cast<GLuint>(bandHeight) + 15) / 16, 1);
+        glFinish();
+    }
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
     glBindImageTexture(0, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
     glBindImageTexture(1, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);

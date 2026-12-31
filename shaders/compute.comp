@@ -29,7 +29,7 @@ layout(rgba32f, binding = 7) uniform writeonly image2D varianceImage;
 #include "trace/lighting.glsl"
 
 void main() {
-    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy) + uTileOffset;
     if (any(greaterThanEqual(pixel, uResolution)))
         return;
 

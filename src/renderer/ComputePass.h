@@ -54,7 +54,7 @@ private:
         UMaxSampleLuminance, UCameraPosition, UCameraForward, UCameraRight,
         UCameraUp, UCameraScale, USkyColor, USkyHorizon, USkyIntensity, UMaxPathDepth,
         UFogEnabled, UFogColor, UFogStart, UFogEnd,
-        UApertureRadius, UFocusDistance,
+        UApertureRadius, UFocusDistance, UTileOffset,
         UniformCount
     };
     void resize(int width, int height);
@@ -74,5 +74,9 @@ private:
     int sampleCount = 0;
     float maxSampleLuminance = 10.0f;
     float renderScale = 0.5f;
+    // Rows are dispatched in kTileRows bands with a glFinish between
+    // bands, so no single GPU job runs long enough to trip the driver
+    // watchdog.
+    static constexpr int kTileRows = 64;
     int maxPathDepth = 6;
 };
