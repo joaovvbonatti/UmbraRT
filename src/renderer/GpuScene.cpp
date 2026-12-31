@@ -275,16 +275,47 @@ void GpuScene::upload(const Scene& scene) {
     triangleCount = static_cast<int>(triangles.size());
     emitterCount = static_cast<int>(state.emitters.size());
 
+    std::vector<LinearBVHPrimitive> bvhPrimitives;
+    const std::vector<LinearBVHNode> linearBVH = bvh.linearize(bvhPrimitives);
+
+    // Reorder the triangle buffer into BVH leaf-traversal order so
+    // triangles fetched together during a traversal sit in adjacent
+    // cache lines. Spatial splits may reference a triangle from
+    // several leaves; remap assigns it one slot at first encounter and
+    // every reference is rewritten to that slot. Triangles the BVH
+    // somehow never referenced keep their place at the end, keeping
+    // indices valid either way.
+    std::vector<int> triangleRemap(triangles.size(), -1);
+    std::vector<GpuTriangle> orderedTriangles;
+    orderedTriangles.reserve(triangles.size());
+    auto remapTriangle = [&](uint32_t oldIndex) {
+        int& mapped = triangleRemap[oldIndex];
+        if (mapped < 0) {
+            mapped = static_cast<int>(orderedTriangles.size());
+            orderedTriangles.push_back(triangles[oldIndex]);
+        }
+        return mapped;
+    };
+    for (const LinearBVHPrimitive& primitive : bvhPrimitives) {
+        if (primitive.type == static_cast<int>(GpuPrimitiveKind::Triangle))
+            remapTriangle(static_cast<uint32_t>(primitive.index));
+    }
+    for (uint32_t i = 0; i < triangles.size(); ++i)
+        remapTriangle(i);
+    triangles = std::move(orderedTriangles);
+
     uploadBuffer(buffers[BufferPrimitives], BufferPrimitives, state.shapes);
     uploadBuffer(buffers[BufferPlanes], BufferPlanes, planes);
     uploadBuffer(buffers[BufferTriangles], BufferTriangles, triangles);
 
-    std::vector<LinearBVHPrimitive> bvhPrimitives;
-    const std::vector<LinearBVHNode> linearBVH = bvh.linearize(bvhPrimitives);
     std::vector<GpuBVHPrimitive> gpuBVHPrimitives;
     gpuBVHPrimitives.reserve(bvhPrimitives.size());
-    for (const LinearBVHPrimitive& primitive : bvhPrimitives)
-        gpuBVHPrimitives.push_back({glm::ivec4(primitive.type, primitive.index, 0, 0)});
+    for (const LinearBVHPrimitive& primitive : bvhPrimitives) {
+        const int index = primitive.type == static_cast<int>(GpuPrimitiveKind::Triangle)
+            ? triangleRemap[static_cast<uint32_t>(primitive.index)]
+            : primitive.index;
+        gpuBVHPrimitives.push_back({glm::ivec4(primitive.type, index, 0, 0)});
+    }
     bvhNodeCount = static_cast<int>(linearBVH.size());
     uploadBuffer(buffers[BufferBVHNodes], BufferBVHNodes, linearBVH);
     uploadBuffer(buffers[BufferEmitters], BufferEmitters, state.emitters);

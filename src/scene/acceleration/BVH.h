@@ -39,14 +39,19 @@ class BVH {
     int getMaxDepth() const { return maxDepth; }
 
 private:
+    // One primitive to place during construction. Spatial splits may
+    // push the same primitive into both children with clipped bounds,
+    // so bounds travel per item instead of being indexed in a shared
+    // array partitioned in place.
+    struct BuildItem {
+        PrimitiveRef ref;
+        AABB bounds;
+    };
+
     std::unique_ptr<BVHNode> root;
-
-    std::vector<PrimitiveRef> primitivesRefs;
-
-    std::vector<AABB> primitiveBounds;
     int maxDepth = 0;
 
-    std::unique_ptr<BVHNode> buildRecursive(uint32_t start, uint32_t end);
+    std::unique_ptr<BVHNode> buildRecursive(std::vector<BuildItem> items, int depth);
     int linearizeNode(const BVHNode* node, std::vector<LinearBVHNode>& nodes,
                       std::vector<LinearBVHPrimitive>& primitives) const;
 };
