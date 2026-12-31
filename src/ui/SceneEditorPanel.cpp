@@ -446,10 +446,14 @@ bool SceneEditorPanel::draw(Scene& scene) {
         }
     }
 
+    // Sky only affects the rendered image (geometry is untouched), so
+    // it resets accumulation via markRenderDirty() instead of a full
+    // re-upload + BVH rebuild.
+    bool skyChanged = false;
     if (ImGui::CollapsingHeader("Sky", ImGuiTreeNodeFlags_DefaultOpen)) {
-        changed |= ImGui::ColorEdit3("Sky color", glm::value_ptr(scene.skyColor));
-        changed |= ImGui::ColorEdit3("Horizon color", glm::value_ptr(scene.skyHorizon));
-        changed |= ImGui::DragFloat("Sky intensity", &scene.skyIntensity, 0.01f);
+        skyChanged |= ImGui::ColorEdit3("Sky color", glm::value_ptr(scene.skyColor));
+        skyChanged |= ImGui::ColorEdit3("Horizon color", glm::value_ptr(scene.skyHorizon));
+        skyChanged |= ImGui::DragFloat("Sky intensity", &scene.skyIntensity, 0.01f);
     }
 
     // Fog only affects the rendered image (geometry is untouched), so it
@@ -469,7 +473,7 @@ bool SceneEditorPanel::draw(Scene& scene) {
 
     if (changed)
         scene.markDirty();
-    else if (fogChanged)
+    else if (skyChanged || fogChanged)
         scene.markRenderDirty();
 
     return changed;
