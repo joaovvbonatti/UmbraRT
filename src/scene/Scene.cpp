@@ -236,6 +236,62 @@ Scene sponzaScene() {
     return scene;
 }
 
+Scene sponzaDragonScene() {
+    Scene scene;
+
+    // Crytek Sponza, centered as in sponzaScene() but at 3x its scale
+    // (the whole scene is scaled 3x from its original proportions, which
+    // also lifts triangle determinants above the shader's EPSILON):
+    // bounding-box center at the origin, so the open courtyard lands at
+    // world x ~ 0, z ~ 0.06. The courtyard is an open well: the gallery
+    // floor at source y ~ 509 (world y ~ -2.14) only spans the edges, and
+    // the patio ground under the well is the large flat triangle at
+    // world y ~ -9.81.
+    Model sponza = ModelLoader::load("assets/sponza.obj");
+    sponza.material = Material(Material::DIFFUSE, glm::vec3(0.78f, 0.72f, 0.62f), 0.0f, 0.0f, 1.5f);
+    sponza.overrideMeshMaterials = true;
+    constexpr float sponzaScale = 0.015f;
+    const glm::vec3 sourceCenter(-60.5189f, 651.4953f, -38.6903f);
+    sponza.transform = glm::scale(glm::mat4(1.0f), glm::vec3(sponzaScale))
+        * glm::translate(glm::mat4(1.0f), -sourceCenter);
+    scene.models.push_back(std::move(sponza));
+
+    // Stanford dragon in the middle of the courtyard, standing on its
+    // floor. At scale 0.039 it measures ~7.5 x 5.2 x 3.3 (x/y/z) and
+    // clears the transverse plates at x ~ +/-2.8 and +/-8.4
+    // (y ~2.7..3.5) that cross the courtyard between the column pairs.
+    // The translation centers the source bounds at (0, patio ground,
+    // 0.06): lowest source vertex y = -60.43 lands on the well floor
+    // (y ~ -9.81), so the dragon rests on the patio instead of floating
+    // at gallery level.
+    Model dragon = ModelLoader::load("assets/dragon.obj");
+    dragon.material = Material(Material::DIFFUSE, glm::vec3(0.60f, 0.38f, 0.24f), 0.0f, 0.0f, 1.5f);
+    dragon.overrideMeshMaterials = true;
+    dragon.transform = glm::translate(glm::mat4(1.0f), glm::vec3(-0.03f, -7.45f, -0.09f))
+        * glm::scale(glm::mat4(1.0f), glm::vec3(0.039f));
+    scene.models.push_back(std::move(dragon));
+
+    // Single warm area light shining down from above the courtyard: a
+    // thin emissive box above the roofline (top of the scaled Sponza is
+    // y ~ 11.7), sized to the courtyard opening so its light falls
+    // straight onto the dragon instead of onto the galleries.
+    scene.primitives.emplace_back(Box{at(glm::vec3(0.0f, 18.0f, 0.06f)), glm::vec3(15.0f, 0.24f, 5.4f),
+        Material(Material::DIFFUSE, glm::vec3(1.0f, 0.82f, 0.62f), 0.0f, 30.0f, 1.5f)});
+
+    scene.skyColor = glm::vec3(0.02f, 0.03f, 0.06f);
+    scene.skyHorizon = glm::vec3(0.05f, 0.07f, 0.11f);
+    scene.skyIntensity = 1.0f;
+
+    scene.camera.position = glm::vec3(-6.0f, -7.5f, 0.06f);
+    scene.camera.yaw = 0.0f;
+    scene.camera.pitch = 10.0f;
+    scene.camera.speed = 15.0f;
+    scene.camera.updateVectors();
+
+    scene.buildTriangles();
+    return scene;
+}
+
 Scene primitiveShowcase() {
     Scene scene;
     const Material ivory(Material::DIFFUSE, glm::vec3(0.82f, 0.78f, 0.68f), 0.0f, 0.0f, 1.5f);

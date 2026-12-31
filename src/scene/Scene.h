@@ -44,5 +44,6 @@ Scene floatingGridScene(int seed);
 Scene cornell();
 Scene dragonScene();
 Scene sponzaScene();
+Scene sponzaDragonScene();
 Scene primitiveShowcase();
 Scene metalSpheresScene();
