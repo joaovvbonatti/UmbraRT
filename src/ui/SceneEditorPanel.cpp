@@ -29,186 +29,220 @@ bool drawMaterialEditor(Material& material) {
     return changed;
 }
 
+// Editors report geometry and material edits separately: geometry
+// edits rebuild the BVH, material-only edits just re-upload the
+// material-carrying buffers (see Scene::markMaterialsDirty).
+struct EditResult {
+    bool geometryChanged = false;
+    bool materialChanged = false;
+};
+
+EditResult& operator|=(EditResult& dst, const EditResult& src) {
+    dst.geometryChanged |= src.geometryChanged;
+    dst.materialChanged |= src.materialChanged;
+    return dst;
+}
+
 bool drawTransformEditor(Transform& transform) {
     return ImGui::DragFloat3("Position", glm::value_ptr(transform.position), 0.1f);
 }
 
-bool drawSphereEditor(Sphere& sphere) {
-    bool changed = drawTransformEditor(sphere.transform);
-    changed |= ImGui::DragFloat("Radius", &sphere.radius, 0.01f, 0.0f, FLT_MAX);
-    changed |= drawMaterialEditor(sphere.material);
-    return changed;
+EditResult drawSphereEditor(Sphere& sphere) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(sphere.transform);
+    result.geometryChanged |= ImGui::DragFloat("Radius", &sphere.radius, 0.01f, 0.0f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(sphere.material);
+    return result;
 }
 
-bool drawBoxEditor(Box& box) {
-    bool changed = drawTransformEditor(box.transform);
-    changed |= ImGui::DragFloat3("Size", glm::value_ptr(box.size), 0.1f, 0.0f, FLT_MAX);
-    changed |= drawMaterialEditor(box.material);
-    return changed;
+EditResult drawBoxEditor(Box& box) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(box.transform);
+    result.geometryChanged |= ImGui::DragFloat3("Size", glm::value_ptr(box.size), 0.1f, 0.0f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(box.material);
+    return result;
 }
 
-bool drawPlaneEditor(Plane& plane) {
-    bool changed = ImGui::DragFloat3("Point", glm::value_ptr(plane.transform.position), 0.1f);
-    changed |= ImGui::DragFloat3("Normal", glm::value_ptr(plane.normal), 0.01f);
-    changed |= drawMaterialEditor(plane.material);
-    changed |= ImGui::Checkbox("Checker pattern", &plane.checkerEnabled);
+EditResult drawPlaneEditor(Plane& plane) {
+    EditResult result;
+    result.geometryChanged = ImGui::DragFloat3("Point", glm::value_ptr(plane.transform.position), 0.1f);
+    result.geometryChanged |= ImGui::DragFloat3("Normal", glm::value_ptr(plane.normal), 0.01f);
+    result.materialChanged = drawMaterialEditor(plane.material);
+    result.materialChanged |= ImGui::Checkbox("Checker pattern", &plane.checkerEnabled);
     if (plane.checkerEnabled) {
-        changed |= ImGui::DragFloat("Checker scale", &plane.checkerScale, 0.05f, 0.01f, FLT_MAX);
+        result.materialChanged |= ImGui::DragFloat("Checker scale", &plane.checkerScale, 0.05f, 0.01f, FLT_MAX);
         ImGui::TextUnformatted("Alternate material");
         ImGui::PushID("CheckerMaterial");
-        changed |= drawMaterialEditor(plane.checkerMaterial);
+        result.materialChanged |= drawMaterialEditor(plane.checkerMaterial);
         ImGui::PopID();
     }
-    return changed;
+    return result;
 }
 
-bool drawCylinderEditor(Cylinder& cylinder) {
-    bool changed = drawTransformEditor(cylinder.transform);
-    changed |= ImGui::DragFloat("Radius", &cylinder.radius, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Height", &cylinder.height, 0.01f, 0.001f, FLT_MAX);
-    changed |= drawMaterialEditor(cylinder.material);
-    return changed;
+EditResult drawCylinderEditor(Cylinder& cylinder) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(cylinder.transform);
+    result.geometryChanged |= ImGui::DragFloat("Radius", &cylinder.radius, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Height", &cylinder.height, 0.01f, 0.001f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(cylinder.material);
+    return result;
 }
 
-bool drawConeEditor(Cone& cone) {
-    bool changed = drawTransformEditor(cone.transform);
-    changed |= ImGui::DragFloat("Radius", &cone.radius, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Height", &cone.height, 0.01f, 0.001f, FLT_MAX);
-    changed |= drawMaterialEditor(cone.material);
-    return changed;
+EditResult drawConeEditor(Cone& cone) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(cone.transform);
+    result.geometryChanged |= ImGui::DragFloat("Radius", &cone.radius, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Height", &cone.height, 0.01f, 0.001f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(cone.material);
+    return result;
 }
 
-bool drawCapsuleEditor(Capsule& capsule) {
-    bool changed = drawTransformEditor(capsule.transform);
-    changed |= ImGui::DragFloat("Radius", &capsule.radius, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Total height", &capsule.height, 0.01f, 0.001f, FLT_MAX);
-    changed |= drawMaterialEditor(capsule.material);
-    return changed;
+EditResult drawCapsuleEditor(Capsule& capsule) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(capsule.transform);
+    result.geometryChanged |= ImGui::DragFloat("Radius", &capsule.radius, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Total height", &capsule.height, 0.01f, 0.001f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(capsule.material);
+    return result;
 }
 
-bool drawTorusEditor(Torus& torus) {
-    bool changed = drawTransformEditor(torus.transform);
-    changed |= ImGui::DragFloat("Major radius", &torus.majorRadius, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Tube radius", &torus.minorRadius, 0.01f, 0.001f, FLT_MAX);
-    changed |= drawMaterialEditor(torus.material);
-    return changed;
+EditResult drawTorusEditor(Torus& torus) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(torus.transform);
+    result.geometryChanged |= ImGui::DragFloat("Major radius", &torus.majorRadius, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Tube radius", &torus.minorRadius, 0.01f, 0.001f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(torus.material);
+    return result;
 }
 
-bool drawParaboloidEditor(Paraboloid& paraboloid) {
-    bool changed = drawTransformEditor(paraboloid.transform);
-    changed |= ImGui::DragFloat("Base radius", &paraboloid.baseRadius, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Height", &paraboloid.height, 0.01f, 0.001f, FLT_MAX);
-    changed |= drawMaterialEditor(paraboloid.material);
-    return changed;
+EditResult drawParaboloidEditor(Paraboloid& paraboloid) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(paraboloid.transform);
+    result.geometryChanged |= ImGui::DragFloat("Base radius", &paraboloid.baseRadius, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Height", &paraboloid.height, 0.01f, 0.001f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(paraboloid.material);
+    return result;
 }
 
-bool drawEllipsoidEditor(Ellipsoid& ellipsoid) {
-    bool changed = drawTransformEditor(ellipsoid.transform);
-    changed |= ImGui::DragFloat3("Radii", glm::value_ptr(ellipsoid.radii), 0.01f, 0.001f, FLT_MAX);
-    changed |= drawMaterialEditor(ellipsoid.material);
-    return changed;
+EditResult drawEllipsoidEditor(Ellipsoid& ellipsoid) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(ellipsoid.transform);
+    result.geometryChanged |= ImGui::DragFloat3("Radii", glm::value_ptr(ellipsoid.radii), 0.01f, 0.001f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(ellipsoid.material);
+    return result;
 }
 
-bool drawHyperbolicParaboloidEditor(HyperbolicParaboloid& surface) {
-    bool changed = drawTransformEditor(surface.transform);
-    changed |= ImGui::DragFloat2("Footprint X/Z", glm::value_ptr(surface.footprint), 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Saddle height", &surface.height, 0.01f, 0.001f, FLT_MAX);
-    changed |= drawMaterialEditor(surface.material);
-    return changed;
+EditResult drawHyperbolicParaboloidEditor(HyperbolicParaboloid& surface) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(surface.transform);
+    result.geometryChanged |= ImGui::DragFloat2("Footprint X/Z", glm::value_ptr(surface.footprint), 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Saddle height", &surface.height, 0.01f, 0.001f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(surface.material);
+    return result;
 }
 
-bool drawHyperboloidEditor(Hyperboloid& surface) {
-    bool changed = drawTransformEditor(surface.transform);
-    changed |= ImGui::DragFloat2("Waist radii X/Z", glm::value_ptr(surface.radii), 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Vertical radius", &surface.verticalRadius, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Half height", &surface.halfHeight, 0.01f, 0.001f, FLT_MAX);
-    changed |= drawMaterialEditor(surface.material);
-    return changed;
+EditResult drawHyperboloidEditor(Hyperboloid& surface) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(surface.transform);
+    result.geometryChanged |= ImGui::DragFloat2("Waist radii X/Z", glm::value_ptr(surface.radii), 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Vertical radius", &surface.verticalRadius, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Half height", &surface.halfHeight, 0.01f, 0.001f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(surface.material);
+    return result;
 }
 
-bool drawEllipticParaboloidEditor(EllipticParaboloid& surface) {
-    bool changed = drawTransformEditor(surface.transform);
-    changed |= ImGui::DragFloat2("Radii X/Z", glm::value_ptr(surface.radii), 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Height", &surface.height, 0.01f, 0.001f, FLT_MAX);
-    changed |= drawMaterialEditor(surface.material);
-    return changed;
+EditResult drawEllipticParaboloidEditor(EllipticParaboloid& surface) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(surface.transform);
+    result.geometryChanged |= ImGui::DragFloat2("Radii X/Z", glm::value_ptr(surface.radii), 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Height", &surface.height, 0.01f, 0.001f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(surface.material);
+    return result;
 }
 
-bool drawTwoSheetHyperboloidEditor(HyperboloidTwoSheets& surface) {
-    bool changed = drawTransformEditor(surface.transform);
-    changed |= ImGui::DragFloat2("Waist radii X/Z", glm::value_ptr(surface.radii), 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Vertical radius", &surface.verticalRadius, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Half height", &surface.halfHeight, 0.01f, 0.001f, FLT_MAX);
-    changed |= drawMaterialEditor(surface.material);
-    return changed;
+EditResult drawTwoSheetHyperboloidEditor(HyperboloidTwoSheets& surface) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(surface.transform);
+    result.geometryChanged |= ImGui::DragFloat2("Waist radii X/Z", glm::value_ptr(surface.radii), 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Vertical radius", &surface.verticalRadius, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Half height", &surface.halfHeight, 0.01f, 0.001f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(surface.material);
+    return result;
 }
 
-bool drawDiskEditor(Disk& disk) {
-    bool changed = drawTransformEditor(disk.transform);
-    changed |= ImGui::DragFloat3("Normal", glm::value_ptr(disk.normal), 0.01f);
-    changed |= ImGui::DragFloat("Radius", &disk.radius, 0.01f, 0.001f, FLT_MAX);
-    changed |= drawMaterialEditor(disk.material);
-    return changed;
+EditResult drawDiskEditor(Disk& disk) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(disk.transform);
+    result.geometryChanged |= ImGui::DragFloat3("Normal", glm::value_ptr(disk.normal), 0.01f);
+    result.geometryChanged |= ImGui::DragFloat("Radius", &disk.radius, 0.01f, 0.001f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(disk.material);
+    return result;
 }
 
-bool drawRectangleEditor(Rectangle& rectangle) {
-    bool changed = drawTransformEditor(rectangle.transform);
-    changed |= ImGui::DragFloat3("Normal", glm::value_ptr(rectangle.normal), 0.01f);
-    changed |= ImGui::DragFloat2("Half size", glm::value_ptr(rectangle.halfSize), 0.01f, 0.001f, FLT_MAX);
-    changed |= drawMaterialEditor(rectangle.material);
-    return changed;
+EditResult drawRectangleEditor(Rectangle& rectangle) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(rectangle.transform);
+    result.geometryChanged |= ImGui::DragFloat3("Normal", glm::value_ptr(rectangle.normal), 0.01f);
+    result.geometryChanged |= ImGui::DragFloat2("Half size", glm::value_ptr(rectangle.halfSize), 0.01f, 0.001f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(rectangle.material);
+    return result;
 }
 
-bool drawPrismEditor(Prism& prism) {
-    bool changed = drawTransformEditor(prism.transform);
-    changed |= ImGui::DragFloat("Circumradius", &prism.radius, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Height", &prism.height, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::SliderInt("Sides", &prism.sides, 3, 16);
-    changed |= drawMaterialEditor(prism.material);
-    return changed;
+EditResult drawPrismEditor(Prism& prism) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(prism.transform);
+    result.geometryChanged |= ImGui::DragFloat("Circumradius", &prism.radius, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Height", &prism.height, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::SliderInt("Sides", &prism.sides, 3, 16);
+    result.materialChanged = drawMaterialEditor(prism.material);
+    return result;
 }
 
-bool drawPyramidEditor(Pyramid& pyramid) {
-    bool changed = drawTransformEditor(pyramid.transform);
-    changed |= ImGui::DragFloat("Base circumradius", &pyramid.radius, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Height", &pyramid.height, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::SliderInt("Sides", &pyramid.sides, 3, 16);
-    changed |= drawMaterialEditor(pyramid.material);
-    return changed;
+EditResult drawPyramidEditor(Pyramid& pyramid) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(pyramid.transform);
+    result.geometryChanged |= ImGui::DragFloat("Base circumradius", &pyramid.radius, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Height", &pyramid.height, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::SliderInt("Sides", &pyramid.sides, 3, 16);
+    result.materialChanged = drawMaterialEditor(pyramid.material);
+    return result;
 }
 
-bool drawConeFrustumEditor(ConeFrustum& frustum) {
-    bool changed = drawTransformEditor(frustum.transform);
-    changed |= ImGui::DragFloat("Bottom radius", &frustum.bottomRadius, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Top radius", &frustum.topRadius, 0.01f, 0.0f, FLT_MAX);
-    changed |= ImGui::DragFloat("Height", &frustum.height, 0.01f, 0.001f, FLT_MAX);
-    changed |= drawMaterialEditor(frustum.material);
-    return changed;
+EditResult drawConeFrustumEditor(ConeFrustum& frustum) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(frustum.transform);
+    result.geometryChanged |= ImGui::DragFloat("Bottom radius", &frustum.bottomRadius, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Top radius", &frustum.topRadius, 0.01f, 0.0f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Height", &frustum.height, 0.01f, 0.001f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(frustum.material);
+    return result;
 }
 
-bool drawTruncatedPrismEditor(TruncatedPrism& prism) {
-    bool changed = drawTransformEditor(prism.transform);
-    changed |= ImGui::DragFloat("Bottom radius", &prism.bottomRadius, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Top radius", &prism.topRadius, 0.01f, 0.0f, FLT_MAX);
-    changed |= ImGui::DragFloat("Height", &prism.height, 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::SliderInt("Sides", &prism.sides, 3, 16);
-    changed |= drawMaterialEditor(prism.material);
-    return changed;
+EditResult drawTruncatedPrismEditor(TruncatedPrism& prism) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(prism.transform);
+    result.geometryChanged |= ImGui::DragFloat("Bottom radius", &prism.bottomRadius, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Top radius", &prism.topRadius, 0.01f, 0.0f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Height", &prism.height, 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::SliderInt("Sides", &prism.sides, 3, 16);
+    result.materialChanged = drawMaterialEditor(prism.material);
+    return result;
 }
 
-bool drawRoundedBoxEditor(RoundedBox& box) {
-    bool changed = drawTransformEditor(box.transform);
-    changed |= ImGui::DragFloat3("Size", glm::value_ptr(box.size), 0.01f, 0.001f, FLT_MAX);
-    changed |= ImGui::DragFloat("Corner radius", &box.cornerRadius, 0.01f, 0.0f, FLT_MAX);
-    changed |= drawMaterialEditor(box.material);
-    return changed;
+EditResult drawRoundedBoxEditor(RoundedBox& box) {
+    EditResult result;
+    result.geometryChanged = drawTransformEditor(box.transform);
+    result.geometryChanged |= ImGui::DragFloat3("Size", glm::value_ptr(box.size), 0.01f, 0.001f, FLT_MAX);
+    result.geometryChanged |= ImGui::DragFloat("Corner radius", &box.cornerRadius, 0.01f, 0.0f, FLT_MAX);
+    result.materialChanged = drawMaterialEditor(box.material);
+    return result;
 }
 
 // One collapsible section listing every primitive of type T in the scene,
 // with the same Selectable -> popup editor -> Remove flow for each.
 template<typename T, typename Editor>
-bool drawPrimitiveSection(Scene& scene, const char* header, const char* label, Editor&& editor) {
-    bool changed = false;
+EditResult drawPrimitiveSection(Scene& scene, const char* header, const char* label, Editor&& editor) {
+    EditResult result;
     if (ImGui::CollapsingHeader(header)) {
         int typeIndex = 0;
         for (size_t i = 0; i < scene.primitives.size();) {
@@ -225,7 +259,7 @@ bool drawPrimitiveSection(Scene& scene, const char* header, const char* label, E
 
             bool remove = false;
             if (ImGui::BeginPopup("EditObject")) {
-                changed |= editor(*item);
+                result |= editor(*item);
                 remove = ImGui::Button("Remove");
                 ImGui::EndPopup();
             }
@@ -234,14 +268,14 @@ bool drawPrimitiveSection(Scene& scene, const char* header, const char* label, E
 
             if (remove) {
                 scene.primitives.erase(scene.primitives.begin() + static_cast<std::ptrdiff_t>(i));
-                changed = true;
+                result.geometryChanged = true;
             } else {
                 ++i;
                 ++typeIndex;
             }
         }
     }
-    return changed;
+    return result;
 }
 
 template<typename T>
@@ -255,6 +289,8 @@ void addPrimitive(Scene& scene, const Material& material) {
 
 bool SceneEditorPanel::draw(Scene& scene) {
     bool changed = false;
+    bool anyMaterialChanged = false;
+    EditResult primitiveChanges;
     static char modelPath[512] = "assets/cube.obj";
     static std::string modelLoadError;
 
@@ -358,26 +394,26 @@ bool SceneEditorPanel::draw(Scene& scene) {
         "Primitives (" + std::to_string(scene.primitives.size()) + ")";
     if (ImGui::CollapsingHeader(primitivesHeader.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::Indent();
-        changed |= drawPrimitiveSection<Sphere>(scene, "Spheres", "Sphere", drawSphereEditor);
-    changed |= drawPrimitiveSection<Box>(scene, "Boxes", "Box", drawBoxEditor);
-    changed |= drawPrimitiveSection<Plane>(scene, "Planes", "Plane", drawPlaneEditor);
-    changed |= drawPrimitiveSection<Cylinder>(scene, "Cylinders", "Cylinder", drawCylinderEditor);
-    changed |= drawPrimitiveSection<Cone>(scene, "Cones", "Cone", drawConeEditor);
-    changed |= drawPrimitiveSection<Capsule>(scene, "Capsules", "Capsule", drawCapsuleEditor);
-    changed |= drawPrimitiveSection<Torus>(scene, "Tori", "Torus", drawTorusEditor);
-    changed |= drawPrimitiveSection<Paraboloid>(scene, "Paraboloids", "Paraboloid", drawParaboloidEditor);
-    changed |= drawPrimitiveSection<Ellipsoid>(scene, "Ellipsoids", "Ellipsoid", drawEllipsoidEditor);
-    changed |= drawPrimitiveSection<HyperbolicParaboloid>(scene, "Hyperbolic paraboloids", "HyperbolicParaboloid", drawHyperbolicParaboloidEditor);
-    changed |= drawPrimitiveSection<Hyperboloid>(scene, "Hyperboloids", "Hyperboloid", drawHyperboloidEditor);
-    changed |= drawPrimitiveSection<EllipticParaboloid>(scene, "Elliptic paraboloids", "EllipticParaboloid", drawEllipticParaboloidEditor);
-    changed |= drawPrimitiveSection<HyperboloidTwoSheets>(scene, "Hyperboloids (two sheets)", "HyperboloidTwoSheets", drawTwoSheetHyperboloidEditor);
-    changed |= drawPrimitiveSection<Disk>(scene, "Disks", "Disk", drawDiskEditor);
-    changed |= drawPrimitiveSection<Rectangle>(scene, "Rectangles", "Rectangle", drawRectangleEditor);
-    changed |= drawPrimitiveSection<Prism>(scene, "Prisms", "Prism", drawPrismEditor);
-    changed |= drawPrimitiveSection<Pyramid>(scene, "Pyramids", "Pyramid", drawPyramidEditor);
-    changed |= drawPrimitiveSection<ConeFrustum>(scene, "Cone frustums", "ConeFrustum", drawConeFrustumEditor);
-    changed |= drawPrimitiveSection<TruncatedPrism>(scene, "Truncated prisms", "TruncatedPrism", drawTruncatedPrismEditor);
-    changed |= drawPrimitiveSection<RoundedBox>(scene, "Rounded boxes", "RoundedBox", drawRoundedBoxEditor);
+        primitiveChanges |= drawPrimitiveSection<Sphere>(scene, "Spheres", "Sphere", drawSphereEditor);
+    primitiveChanges |= drawPrimitiveSection<Box>(scene, "Boxes", "Box", drawBoxEditor);
+    primitiveChanges |= drawPrimitiveSection<Plane>(scene, "Planes", "Plane", drawPlaneEditor);
+    primitiveChanges |= drawPrimitiveSection<Cylinder>(scene, "Cylinders", "Cylinder", drawCylinderEditor);
+    primitiveChanges |= drawPrimitiveSection<Cone>(scene, "Cones", "Cone", drawConeEditor);
+    primitiveChanges |= drawPrimitiveSection<Capsule>(scene, "Capsules", "Capsule", drawCapsuleEditor);
+    primitiveChanges |= drawPrimitiveSection<Torus>(scene, "Tori", "Torus", drawTorusEditor);
+    primitiveChanges |= drawPrimitiveSection<Paraboloid>(scene, "Paraboloids", "Paraboloid", drawParaboloidEditor);
+    primitiveChanges |= drawPrimitiveSection<Ellipsoid>(scene, "Ellipsoids", "Ellipsoid", drawEllipsoidEditor);
+    primitiveChanges |= drawPrimitiveSection<HyperbolicParaboloid>(scene, "Hyperbolic paraboloids", "HyperbolicParaboloid", drawHyperbolicParaboloidEditor);
+    primitiveChanges |= drawPrimitiveSection<Hyperboloid>(scene, "Hyperboloids", "Hyperboloid", drawHyperboloidEditor);
+    primitiveChanges |= drawPrimitiveSection<EllipticParaboloid>(scene, "Elliptic paraboloids", "EllipticParaboloid", drawEllipticParaboloidEditor);
+    primitiveChanges |= drawPrimitiveSection<HyperboloidTwoSheets>(scene, "Hyperboloids (two sheets)", "HyperboloidTwoSheets", drawTwoSheetHyperboloidEditor);
+    primitiveChanges |= drawPrimitiveSection<Disk>(scene, "Disks", "Disk", drawDiskEditor);
+    primitiveChanges |= drawPrimitiveSection<Rectangle>(scene, "Rectangles", "Rectangle", drawRectangleEditor);
+    primitiveChanges |= drawPrimitiveSection<Prism>(scene, "Prisms", "Prism", drawPrismEditor);
+    primitiveChanges |= drawPrimitiveSection<Pyramid>(scene, "Pyramids", "Pyramid", drawPyramidEditor);
+    primitiveChanges |= drawPrimitiveSection<ConeFrustum>(scene, "Cone frustums", "ConeFrustum", drawConeFrustumEditor);
+    primitiveChanges |= drawPrimitiveSection<TruncatedPrism>(scene, "Truncated prisms", "TruncatedPrism", drawTruncatedPrismEditor);
+    primitiveChanges |= drawPrimitiveSection<RoundedBox>(scene, "Rounded boxes", "RoundedBox", drawRoundedBoxEditor);
         ImGui::Unindent();
     }
 
@@ -408,8 +444,11 @@ bool SceneEditorPanel::draw(Scene& scene) {
                 if (model.overrideMeshMaterials)
                     materialChanged |= drawMaterialEditor(model.material);
                 if (materialChanged) {
-                    scene.buildTriangles();
-                    changed = true;
+                    // Only triangle materials changed: regenerate them
+                    // without flagging geometry, so the BVH is kept and
+                    // just the material buffers are re-uploaded.
+                    scene.buildTriangles(false);
+                    anyMaterialChanged = true;
                 }
                 bool transformChanged = false;
                 glm::vec3 position(model.transform[3]);
@@ -471,8 +510,13 @@ bool SceneEditorPanel::draw(Scene& scene) {
 
     ImGui::End();
 
+    changed |= primitiveChanges.geometryChanged;
+    anyMaterialChanged |= primitiveChanges.materialChanged;
+
     if (changed)
         scene.markDirty();
+    else if (anyMaterialChanged)
+        scene.markMaterialsDirty();
     else if (skyChanged || fogChanged)
         scene.markRenderDirty();
 

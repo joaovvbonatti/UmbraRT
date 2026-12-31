@@ -26,17 +26,26 @@ public:
     float fogStart = 10.0f;
     float fogEnd = 60.0f;
 
-    void markDirty() { dirty = true; geometryDirty = true; }
+    void markDirty() { dirty = true; geometryDirty = true; materialsDirty = false; }
+    // Material-only edits (albedo/emission/type/roughness/ior, checker
+    // shading): bounds and topology are unchanged, so the BVH stands and
+    // only the material-carrying GPU buffers are re-uploaded.
+    void markMaterialsDirty() { dirty = true; materialsDirty = true; }
     void markRenderDirty() { dirty = true; }
     bool isDirty() const { return dirty; }
     bool isGeometryDirty() const { return geometryDirty; }
-    void markClean() { dirty = false; geometryDirty = false; }
+    bool isMaterialsDirty() const { return materialsDirty; }
+    void markClean() { dirty = false; geometryDirty = false; materialsDirty = false; }
 
-    void buildTriangles();
+    // geometricChange=false when only triangle materials were edited:
+    // regenerates the same triangles with fresh materials and marks
+    // materials-dirty instead of geometry-dirty.
+    void buildTriangles(bool geometricChange = true);
 
 private:
     bool dirty = true;
     bool geometryDirty = true;
+    bool materialsDirty = false;
 };
 
 Scene randomScene(int seed);

@@ -225,11 +225,20 @@ void uploadBuffer(GpuBuffer& buffer, GLuint binding, const std::vector<T>& value
     const size_t count = values.empty() ? 1 : values.size();
     buffer.allocate(count * sizeof(T), data, binding);
 }
-}
 
-void GpuScene::upload(const Scene& scene) {
+// Everything upload() needs from the scene except the BVH itself. With
+// collectBvhInputs=false (material-only refresh) the triangle loop
+// skips recording BVH inputs; shape inputs are still collected by
+// appendPrimitives but ignored by the caller.
+struct SceneRecords {
     UploadState state;
-    // Emitted grouped by kind (enum order), scene order preserved within a kind.
+    std::vector<GpuPlane> planes;
+    std::vector<GpuTriangle> triangles;
+};
+
+SceneRecords buildRecords(const Scene& scene, bool collectBvhInputs) {
+    SceneRecords records;
+    UploadState& state = records.state;
     appendPrimitives<Sphere>(scene, state);
     appendPrimitives<Box>(scene, state);
     appendPrimitives<Cylinder>(scene, state);
@@ -248,26 +257,36 @@ void GpuScene::upload(const Scene& scene) {
     appendPrimitives<TruncatedPrism>(scene, state);
     appendPrimitives<RoundedBox>(scene, state);
 
-    std::vector<GpuPlane> planes;
     for (const Primitive& primitive : scene.primitives) {
         std::visit([&](const auto& item) {
             using T = std::decay_t<decltype(item)>;
             if constexpr (std::is_same_v<T, Plane> || std::is_same_v<T, Disk> || std::is_same_v<T, Rectangle>)
-                planes.push_back(toGpuPlane(item));
+                records.planes.push_back(toGpuPlane(item));
         }, primitive);
     }
 
-    std::vector<GpuTriangle> triangles;
-    triangles.reserve(scene.triangles.size());
+    records.triangles.reserve(scene.triangles.size());
     for (uint32_t i = 0; i < scene.triangles.size(); ++i) {
         const Triangle& triangle = scene.triangles[i];
-        triangles.push_back({glm::vec4(triangle.v0, 1.0f), glm::vec4(triangle.v1, 1.0f),
+        records.triangles.push_back({glm::vec4(triangle.v0, 1.0f), glm::vec4(triangle.v1, 1.0f),
             glm::vec4(triangle.v2, 1.0f), glm::vec4(triangle.n0, 0.0f),
             glm::vec4(triangle.n1, 0.0f), glm::vec4(triangle.n2, 0.0f),
             glm::vec4(triangle.material.albedo, triangle.material.emission),
             glm::vec4(triangle.material.type, triangle.material.roughness, triangle.material.ior, 0.0f)});
-        state.bvhInputs.push_back({triangle.getAABB(), GpuPrimitiveKind::Triangle, i});
+        if (collectBvhInputs)
+            state.bvhInputs.push_back({triangle.getAABB(), GpuPrimitiveKind::Triangle, i});
     }
+    return records;
+}
+}
+
+void GpuScene::upload(const Scene& scene) {
+    // Records are emitted grouped by kind (enum order), scene order
+    // preserved within a kind.
+    SceneRecords records = buildRecords(scene, true);
+    UploadState& state = records.state;
+    std::vector<GpuPlane>& planes = records.planes;
+    std::vector<GpuTriangle>& triangles = records.triangles;
 
     bvh.build(state.bvhInputs);
     primitiveCount = static_cast<int>(state.shapes.size());
@@ -303,6 +322,7 @@ void GpuScene::upload(const Scene& scene) {
     for (uint32_t i = 0; i < triangles.size(); ++i)
         remapTriangle(i);
     triangles = std::move(orderedTriangles);
+    this->triangleRemap = triangleRemap;
 
     uploadBuffer(buffers[BufferPrimitives], BufferPrimitives, state.shapes);
     uploadBuffer(buffers[BufferPlanes], BufferPlanes, planes);
@@ -322,6 +342,41 @@ void GpuScene::upload(const Scene& scene) {
     uploadBuffer(buffers[BufferBVHPrimitives], BufferBVHPrimitives, gpuBVHPrimitives);
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
     uploaded = true;
+}
+
+void GpuScene::updateMaterials(const Scene& scene) {
+    SceneRecords records = buildRecords(scene, false);
+
+    // The BVH and its triangle ordering are only valid while the scene
+    // topology (counts) matches what upload() last saw. Anything else
+    // means geometry changed under us: fall back to a full upload.
+    if (records.state.shapes.size() != static_cast<size_t>(primitiveCount) ||
+        records.planes.size() != static_cast<size_t>(planeCount) ||
+        records.triangles.size() != static_cast<size_t>(triangleCount) ||
+        triangleRemap.size() != records.triangles.size()) {
+        upload(scene);
+        return;
+    }
+
+    std::vector<GpuTriangle> orderedTriangles(records.triangles.size());
+    for (uint32_t i = 0; i < records.triangles.size(); ++i) {
+        const int slot = triangleRemap[i];
+        if (slot < 0 || static_cast<size_t>(slot) >= orderedTriangles.size()) {
+            upload(scene);
+            return;
+        }
+        orderedTriangles[static_cast<size_t>(slot)] = records.triangles[i];
+    }
+
+    // Shapes/planes keep the deterministic order upload() used, so
+    // existing BVH references into them stay correct. Emitters are
+    // refreshed too: toggling a material's emission adds/removes lights.
+    emitterCount = static_cast<int>(records.state.emitters.size());
+    uploadBuffer(buffers[BufferPrimitives], BufferPrimitives, records.state.shapes);
+    uploadBuffer(buffers[BufferPlanes], BufferPlanes, records.planes);
+    uploadBuffer(buffers[BufferTriangles], BufferTriangles, orderedTriangles);
+    uploadBuffer(buffers[BufferEmitters], BufferEmitters, records.state.emitters);
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 }
 
 void GpuScene::bind() const {

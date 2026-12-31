@@ -248,7 +248,7 @@ Scene sponzaDragonScene() {
     // the patio ground under the well is the large flat triangle at
     // world y ~ -9.81.
     Model sponza = ModelLoader::load("assets/sponza.obj");
-    sponza.material = Material(Material::DIFFUSE, glm::vec3(0.78f, 0.72f, 0.62f), 0.0f, 0.0f, 1.5f);
+    sponza.material = Material(Material::DIFFUSE, glm::vec3(1.0f), 0.0f, 0.0f, 1.5f);
     sponza.overrideMeshMaterials = true;
     constexpr float sponzaScale = 0.015f;
     const glm::vec3 sourceCenter(-60.5189f, 651.4953f, -38.6903f);
@@ -257,18 +257,21 @@ Scene sponzaDragonScene() {
     scene.models.push_back(std::move(sponza));
 
     // Stanford dragon in the middle of the courtyard, standing on its
-    // floor. At scale 0.039 it measures ~7.5 x 5.2 x 3.3 (x/y/z) and
-    // clears the transverse plates at x ~ +/-2.8 and +/-8.4
-    // (y ~2.7..3.5) that cross the courtyard between the column pairs.
-    // The translation centers the source bounds at (0, patio ground,
-    // 0.06): lowest source vertex y = -60.43 lands on the well floor
-    // (y ~ -9.81), so the dragon rests on the patio instead of floating
-    // at gallery level.
+    // floor, turned 90 degrees to the right (+90 about Y: its head,
+    // originally toward -x, now points to +z, the camera's right). At
+    // scale 0.026 the rotated dragon measures ~2.2 (x) by 3.4 (y) by
+    // 5.0 (z): its length now lies along the courtyard width, fitting
+    // between the galleries with ~1 m to spare, and it stays clear of
+    // the transverse plates at x ~ +/-2.8 and +/-8.4 (y ~2.7..3.5)
+    // since it is narrow in x. The translation centers the rotated
+    // bounds at (0, patio ground, 0.06): lowest source vertex
+    // y = -60.43 lands on the well floor (y ~ -9.81).
     Model dragon = ModelLoader::load("assets/dragon.obj");
-    dragon.material = Material(Material::DIFFUSE, glm::vec3(0.60f, 0.38f, 0.24f), 0.0f, 0.0f, 1.5f);
+    dragon.material = Material(Material::METAL, glm::vec3(0.914f, 0.639f, 0.533f), 0.30f, 0.0f, 1.5f);
     dragon.overrideMeshMaterials = true;
-    dragon.transform = glm::translate(glm::mat4(1.0f), glm::vec3(-0.03f, -7.45f, -0.09f))
-        * glm::scale(glm::mat4(1.0f), glm::vec3(0.039f));
+    dragon.transform = glm::translate(glm::mat4(1.0f), glm::vec3(-0.10f, -8.24f, 0.09f))
+        * glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), glm::vec3(0.0f, 1.0f, 0.0f))
+        * glm::scale(glm::mat4(1.0f), glm::vec3(0.026f));
     scene.models.push_back(std::move(dragon));
 
     // Single warm area light shining down from above the courtyard: a
@@ -441,7 +444,7 @@ Scene metalSpheresScene() {
     return scene;
 }
 
-void Scene::buildTriangles() {
+void Scene::buildTriangles(bool geometricChange) {
     triangles.clear();
 
     for (const Model& model : models) {
@@ -481,5 +484,8 @@ void Scene::buildTriangles() {
         }
     }
 
-    markDirty();
+    if (geometricChange)
+        markDirty();
+    else
+        markMaterialsDirty();
 }

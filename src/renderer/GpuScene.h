@@ -5,6 +5,7 @@
 #include "scene/acceleration/BVH.h"
 
 #include <array>
+#include <vector>
 
 // Resident GPU representation of a Scene: the SSBOs the trace shader reads
 // (primitives, planes, triangles, BVH nodes/references, emitters), the CPU
@@ -20,6 +21,12 @@ public:
     // Converts the scene to GPU records, rebuilds the BVH, and uploads
     // every buffer. Afterwards isUploaded() is true.
     void upload(const Scene& scene);
+    // Material-only refresh: re-uploads the buffers that carry material
+    // data (shapes, planes, triangles, emitters) in the exact order the
+    // existing BVH references, without rebuilding the BVH. Falls back
+    // to a full upload if the scene topology no longer matches what is
+    // resident on the GPU.
+    void updateMaterials(const Scene& scene);
     // (Re)binds the SSBOs at their shader binding points. Cheap; the
     // trace pass calls it before every dispatch.
     void bind() const;
@@ -47,6 +54,10 @@ private:
 
     std::array<GpuBuffer, BufferCount> buffers;
     BVH bvh;
+    // Scene triangle index -> slot in the BVH-reordered GPU triangle
+    // buffer, recorded by upload() so updateMaterials() can rewrite
+    // triangle records in place without disturbing BVH references.
+    std::vector<int> triangleRemap;
     int primitiveCount = 0;
     int planeCount = 0;
     int triangleCount = 0;

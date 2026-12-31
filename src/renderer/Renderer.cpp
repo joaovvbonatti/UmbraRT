@@ -11,6 +11,8 @@ void Renderer::render(Scene& scene) {
     if (!gpuScene.isUploaded() || scene.isGeometryDirty()) {
         gpuScene.upload(scene);
         uploaded = true;
+    } else if (scene.isMaterialsDirty()) {
+        gpuScene.updateMaterials(scene);
     }
     if (uploaded || scene.isDirty())
         computePass.resetAccumulation();
