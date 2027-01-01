@@ -94,6 +94,10 @@ void DebugUI::beginFrame() {
 }
 
 
+void DebugUI::drawSceneSelectorPanel(Scene& scene) {
+    sceneSelectorPanel.draw(scene);
+}
+
 bool DebugUI::drawSceneEditorPanel(Scene& scene) {
     return sceneEditorPanel.draw(scene);
 }

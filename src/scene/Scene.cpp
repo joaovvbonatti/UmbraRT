@@ -2,6 +2,7 @@
 #include "scene/model/ModelLoader.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <random>
+#include <string>
 
 namespace {
 Transform at(const glm::vec3& position) { return Transform(position); }
@@ -534,6 +535,61 @@ Scene materialShowcaseScene() {
     scene.camera.speed = 10.0f;
     scene.camera.updateVectors();
     return scene;
+}
+
+// Empty scene: a single diffuse checker ground plane and nothing else
+// (no lights or models), as a blank starting point. The checker tiles
+// give a spatial reference so moving around the plane does not get
+// disorienting.
+Scene emptyScene() {
+    Scene scene;
+
+    scene.primitives.emplace_back(Plane{
+        at(glm::vec3(0.0f)), glm::vec3(0.0f, 1.0f, 0.0f),
+        Material(Material::DIFFUSE, glm::vec3(0.55f), 0.0f, 0.0f, 1.5f),
+        true, 2.0f,
+        Material(Material::DIFFUSE, glm::vec3(0.18f), 0.0f, 0.0f, 1.5f)});
+
+    scene.camera.position = glm::vec3(0.0f, 2.5f, 7.0f);
+    scene.camera.yaw = -90.0f;
+    scene.camera.pitch = -15.0f;
+    scene.camera.updateVectors();
+    return scene;
+}
+
+const std::vector<SceneDefinition>& sceneCatalog() {
+    static const std::vector<SceneDefinition> catalog = {
+        {"Material Showcase", "Grid sweeping material type, color, roughness and IOR.", false,
+         [](int) { return materialShowcaseScene(); }},
+        {"Primitive Showcase", "5x5 grid with one of each primitive type.", false,
+         [](int) { return primitiveShowcase(); }},
+        {"Metal Spheres", "Metal tint x roughness grid for GGX highlights.", false,
+         [](int) { return metalSpheresScene(); }},
+        {"Cornell Box", "Classic Cornell box test scene.", false,
+         [](int) { return cornell(); }},
+        {"Dragon", "Stanford dragon model on a checker floor.", false,
+         [](int) { return dragonScene(); }},
+        {"Sponza", "Crytek Sponza atrium, scaled to human size.", false,
+         [](int) { return sponzaScene(); }},
+        {"Sponza + Dragon", "Dragon in the Sponza courtyard under a warm skylight.", false,
+         [](int) { return sponzaDragonScene(); }},
+        {"Random", "Randomly placed spheres and boxes.", true,
+         [](int seed) { return randomScene(seed); }},
+        {"Floating Grid", "10x10x10 grid of spheres and boxes floating over a plane.", true,
+         [](int seed) { return floatingGridScene(seed); }},
+        {"Empty", "Empty scene with a single checker ground plane.", false,
+         [](int) { return emptyScene(); }},
+    };
+    return catalog;
+}
+
+int defaultSceneIndex() {
+    const auto& catalog = sceneCatalog();
+    for (size_t i = 0; i < catalog.size(); ++i) {
+        if (std::string(catalog[i].name) == "Empty")
+            return static_cast<int>(i);
+    }
+    return 0;
 }
 
 void Scene::buildTriangles(bool geometricChange) {

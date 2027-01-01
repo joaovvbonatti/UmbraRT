@@ -6,7 +6,7 @@
 
 Application::Application()
     : window(1600, 900),
-      scene(materialShowcaseScene()),
+      scene(sceneCatalog()[defaultSceneIndex()].load(42)),
       input(window.getHandle(), scene.camera),
       ui(window.getHandle()),
       lastFrame(static_cast<float>(glfwGetTime())),
@@ -25,6 +25,7 @@ int Application::run() {
 
         ui.beginFrame();
         ui.drawCameraPanel(scene.camera);
+        ui.drawSceneSelectorPanel(scene);
         ui.drawSceneEditorPanel(scene);
         ui.drawRenderPanel(renderer);
         ui.drawPostProcessPanel(renderer);

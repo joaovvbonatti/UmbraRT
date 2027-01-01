@@ -51,6 +51,7 @@ add_executable(UmbraRT
         src/renderer/PostProcessPass.h src/renderer/PostProcessPass.cpp
         src/ui/DebugUI.h src/ui/DebugUI.cpp
         src/ui/SceneEditorPanel.h src/ui/SceneEditorPanel.cpp
+        src/ui/SceneSelectorPanel.h src/ui/SceneSelectorPanel.cpp
         src/ui/PostProcessPanel.h src/ui/PostProcessPanel.cpp
         src/ui/ExportPanel.h src/ui/ExportPanel.cpp
         src/scene/acceleration/AABB.h

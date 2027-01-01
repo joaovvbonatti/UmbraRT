@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <vector>
 #include "scene/Camera.h"
 #include "scene/model/Model.h"
@@ -57,3 +58,19 @@ Scene sponzaDragonScene();
 Scene primitiveShowcase();
 Scene metalSpheresScene();
 Scene materialShowcaseScene();
+Scene emptyScene();
+
+// Registry of the built-in scenes above, for the scene selector UI.
+// `load` receives the user seed and ignores it unless `usesSeed` is set;
+// it may throw (e.g. a missing OBJ), in which case callers should keep
+// the current scene.
+struct SceneDefinition {
+    const char* name;
+    const char* description;
+    bool usesSeed = false;
+    std::function<Scene(int)> load;
+};
+
+const std::vector<SceneDefinition>& sceneCatalog();
+// Index of the scene loaded at startup (Empty).
+int defaultSceneIndex();
