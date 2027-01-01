@@ -360,15 +360,19 @@ Scene primitiveShowcase() {
     scene.primitives.emplace_back(RoundedBox{at(cellPosition(0.8f)), glm::vec3(1.6f, 1.6f, 1.6f), 0.28f,
         Material(Material::DIELECTRIC, glm::vec3(0.85f, 0.45f, 0.55f), 0.15f, 0.0f, 1.5f)});
 
-    Triangle triangle;
-    const glm::vec3 triangleBase = cellPosition(0.0f);
-    triangle.v0 = triangleBase + glm::vec3(-0.9f, 0.03f, 0.0f);
-    triangle.v1 = triangleBase + glm::vec3(0.9f, 0.03f, 0.0f);
-    triangle.v2 = triangleBase + glm::vec3(0.0f, 1.8f, 0.0f);
-    const glm::vec3 faceNormal = glm::normalize(glm::cross(triangle.v1 - triangle.v0, triangle.v2 - triangle.v0));
-    triangle.n0 = triangle.n1 = triangle.n2 = faceNormal;
-    triangle.material = Material(Material::DIFFUSE, glm::vec3(0.18f, 0.72f, 0.32f), 0.0f, 0.0f, 1.5f);
-    scene.triangles.push_back(triangle);
+    // Last row: glossy repeats of smooth curved primitives, in polished
+    // metal and glossy dielectric (low roughness) so their sharp
+    // reflections and highlights contrast with the diffuse row above.
+    scene.primitives.emplace_back(Sphere{at(cellPosition(1.0f)), 1.0f,
+        Material(Material::METAL, glm::vec3(0.95f, 0.96f, 0.98f), 0.05f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Torus{at(cellPosition(0.35f)), 1.0f, 0.35f,
+        Material(Material::METAL, glm::vec3(0.98f, 0.62f, 0.25f), 0.08f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Capsule{at(cellPosition(1.4f)), 0.65f, 2.8f,
+        Material(Material::DIELECTRIC, glm::vec3(0.85f, 0.25f, 0.20f), 0.05f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(RoundedBox{at(cellPosition(0.8f)), glm::vec3(1.6f, 1.6f, 1.6f), 0.28f,
+        Material(Material::DIELECTRIC, glm::vec3(0.20f, 0.75f, 0.35f), 0.05f, 0.0f, 1.5f)});
+    scene.primitives.emplace_back(Ellipsoid{at(cellPosition(0.7f)), glm::vec3(1.0f, 0.7f, 0.55f),
+        Material(Material::METAL, glm::vec3(0.45f, 0.35f, 0.95f), 0.06f, 0.0f, 1.5f)});
 
     // Luminous rectangle floating horizontally above the middle of the
     // grid, like a skylight. A thin emissive box (rather than a Rectangle
