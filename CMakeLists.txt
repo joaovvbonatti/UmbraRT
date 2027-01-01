@@ -134,3 +134,13 @@ target_sources(UmbraRT PRIVATE
         external/imgui/backends/imgui_impl_glfw.cpp
         external/imgui/backends/imgui_impl_opengl3.cpp
 )
+
+if(UNIX AND NOT APPLE)
+    include(GNUInstallDirs)
+    install(TARGETS UmbraRT RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(FILES packaging/UmbraRT.desktop
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(FILES assets/umbrart-icon.png
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/512x512/apps
+            RENAME UmbraRT.png)
+endif()

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=UmbraRT
+Comment=GPU ray tracing renderer
+Exec=UmbraRT
+Icon=UmbraRT
+Terminal=false
+Categories=Graphics;
+StartupWMClass=UmbraRT
