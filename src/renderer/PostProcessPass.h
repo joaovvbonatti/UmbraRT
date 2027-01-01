@@ -3,6 +3,8 @@
 #include "renderer/GpuTexture.h"
 #include "renderer/ShaderProgram.h"
 
+#include <string>
+
 // Final stage of the pipeline: adds the bloom texture (if any) to the HDR
 // radiance, applies chromatic aberration to the HDR channels, then the
 // Reinhard tonemap + sRGB conversion that used to live in compute.comp, and
@@ -29,6 +31,13 @@ public:
     GLuint execute(GLuint hdrTexture, GLuint bloomTexture, int width, int height,
                    float bloomStrength, GLuint positionTexture, GLuint normalTexture);
     GLuint getDisplayTexture() const { return displayTexture.get(); }
+    int getWidth() const { return width; }
+    int getHeight() const { return height; }
+
+    // Writes the current display texture (post tonemap/sRGB) to a PNG at
+    // the given path, creating parent directories as needed. On failure
+    // returns false and fills error with a user-facing message.
+    bool exportPNG(const std::string& path, std::string& error) const;
 
     // Lateral chromatic aberration strength as a fraction of the image
     // size (0 = disabled). Applied in the composite shader, so changing it

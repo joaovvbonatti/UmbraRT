@@ -159,6 +159,10 @@ void DebugUI::drawPostProcessPanel(Renderer& renderer) {
     postProcessPanel.draw(renderer);
 }
 
+void DebugUI::drawExportPanel(Renderer& renderer) {
+    exportPanel.draw(renderer);
+}
+
 void DebugUI::drawViewport(Renderer& renderer) {
     ImGui::Begin("Viewport");
 

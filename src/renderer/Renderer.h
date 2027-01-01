@@ -7,6 +7,8 @@
 #include "renderer/PostProcessPass.h"
 #include "glad/gl.h"
 
+#include <string>
+
 class Renderer {
 public:
     using ViewMode = PostProcessPass::ViewMode;
@@ -55,6 +57,12 @@ public:
     ViewMode getViewMode() const { return postProcessPass.getViewMode(); }
     void setDepthFar(float value) { postProcessPass.setDepthFar(value); }
     float getDepthFar() const { return postProcessPass.getDepthFar(); }
+    int getRenderWidth() const { return postProcessPass.getWidth(); }
+    int getRenderHeight() const { return postProcessPass.getHeight(); }
+    int getSampleCount() const { return computePass.getSampleCount(); }
+    bool exportRenderPNG(const std::string& path, std::string& error) const {
+        return postProcessPass.exportPNG(path, error);
+    }
     const BVHNode* getBVHRoot() const { return gpuScene.getBVHRoot(); }
     int getBVHMaxDepth() const { return gpuScene.getBVHMaxDepth(); }
     const Camera& getCamera() const { return lastCamera; }

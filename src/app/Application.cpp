@@ -6,7 +6,7 @@
 
 Application::Application()
     : window(1600, 900),
-      scene(sponzaDragonScene()),
+      scene(primitiveShowcase()),
       input(window.getHandle(), scene.camera),
       ui(window.getHandle()),
       lastFrame(static_cast<float>(glfwGetTime())),
@@ -28,6 +28,7 @@ int Application::run() {
         ui.drawSceneEditorPanel(scene);
         ui.drawRenderPanel(renderer);
         ui.drawPostProcessPanel(renderer);
+        ui.drawExportPanel(renderer);
         ui.drawViewport(renderer);
         ui.endFrame();
 

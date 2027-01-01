@@ -1,6 +1,11 @@
 #include "renderer/PostProcessPass.h"
 
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include <stb_image_write.h>
+
 #include <algorithm>
+#include <filesystem>
+#include <vector>
 
 PostProcessPass::PostProcessPass()
     : program("shaders/composite.comp") {
@@ -75,4 +80,52 @@ GLuint PostProcessPass::execute(GLuint hdrTexture, GLuint bloomTexture, int newW
     glBindImageTexture(4, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA16F);
     glUseProgram(0);
     return displayTexture.get();
+}
+
+bool PostProcessPass::exportPNG(const std::string& path, std::string& error) const {
+    if (path.empty()) {
+        error = "Export path is empty.";
+        return false;
+    }
+    if (width <= 0 || height <= 0 || !displayTexture) {
+        error = "No rendered frame available to export yet.";
+        return false;
+    }
+
+    const std::filesystem::path destination(path);
+    if (destination.has_parent_path()) {
+        std::error_code ec;
+        std::filesystem::create_directories(destination.parent_path(), ec);
+        if (ec) {
+            error = "Could not create folder for '" + destination.parent_path().string() + "'.";
+            return false;
+        }
+    }
+
+    // The display texture is RGBA8 and already tonemapped/sRGB-encoded,
+    // so the readback is a straight WYSIWYG copy of what the viewport shows.
+    std::vector<unsigned char> rgba(static_cast<size_t>(width) * height * 4);
+    glBindTexture(GL_TEXTURE_2D, displayTexture.get());
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    // GL rows are bottom-up; PNG expects top-down. Drop alpha while flipping.
+    std::vector<unsigned char> rgb(static_cast<size_t>(width) * height * 3);
+    const size_t srcStride = static_cast<size_t>(width) * 4;
+    const size_t dstStride = static_cast<size_t>(width) * 3;
+    for (int y = 0; y < height; ++y) {
+        const unsigned char* src = rgba.data() + static_cast<size_t>(height - 1 - y) * srcStride;
+        unsigned char* dst = rgb.data() + static_cast<size_t>(y) * dstStride;
+        for (int x = 0; x < width; ++x)
+            std::copy_n(src + static_cast<size_t>(x) * 4, 3, dst + static_cast<size_t>(x) * 3);
+    }
+
+    const int written = stbi_write_png(path.c_str(), width, height, 3, rgb.data(),
+                                       static_cast<int>(dstStride));
+    if (!written) {
+        error = "Could not write PNG to '" + path + "'.";
+        return false;
+    }
+    return true;
 }
