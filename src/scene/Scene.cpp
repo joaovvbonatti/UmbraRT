@@ -444,6 +444,98 @@ Scene metalSpheresScene() {
     return scene;
 }
 
+// Material showcase: a 12x12 grid (144 objects) of spheres, boxes and
+// rounded boxes over a basic checker floor. Rows sweep the material
+// type (one row per type inside each shape band, front to back:
+// spheres, boxes, rounded boxes), while columns sweep color together
+// with roughness (0 to 0.9) and IOR (1.1 to ~2.0), so the same column
+// is directly comparable across materials and shapes.
+Scene materialShowcaseScene() {
+    Scene scene;
+
+    // Basic checker floor: matte light/dark diffuse tiles.
+    scene.primitives.emplace_back(Plane{
+        at(glm::vec3(0.0f, 0.0f, 0.0f)), glm::vec3(0.0f, 1.0f, 0.0f),
+        Material(Material::DIFFUSE, glm::vec3(0.55f), 0.0f, 0.0f, 1.5f),
+        true, 2.0f,
+        Material(Material::DIFFUSE, glm::vec3(0.18f), 0.0f, 0.0f, 1.5f)});
+
+    constexpr int columns = 12;
+    constexpr float spacing = 2.5f;
+
+    const glm::vec3 palette[columns] = {
+        glm::vec3(0.80f, 0.10f, 0.08f), // red
+        glm::vec3(0.90f, 0.45f, 0.08f), // orange
+        glm::vec3(0.90f, 0.75f, 0.10f), // yellow
+        glm::vec3(0.15f, 0.65f, 0.20f), // green
+        glm::vec3(0.05f, 0.55f, 0.50f), // teal
+        glm::vec3(0.10f, 0.55f, 0.85f), // cyan
+        glm::vec3(0.12f, 0.25f, 0.85f), // blue
+        glm::vec3(0.45f, 0.20f, 0.80f), // violet
+        glm::vec3(0.85f, 0.20f, 0.55f), // magenta
+        glm::vec3(0.90f, 0.55f, 0.65f), // pink
+        glm::vec3(0.90f, 0.90f, 0.88f), // white
+        glm::vec3(0.35f, 0.35f, 0.37f), // dark gray
+    };
+    const int materialTypes[] = {
+        Material::DIFFUSE, Material::METAL, Material::GLOSSY, Material::DIELECTRIC,
+    };
+    constexpr int rowsPerShape = 4;
+
+    for (int shape = 0; shape < 3; ++shape) {
+        for (int materialRow = 0; materialRow < rowsPerShape; ++materialRow) {
+            const int globalRow = shape * rowsPerShape + materialRow;
+            const float z = (5.5f - static_cast<float>(globalRow)) * spacing;
+            for (int column = 0; column < columns; ++column) {
+                const float x = (static_cast<float>(column) - 5.5f) * spacing;
+                const float roughness =
+                    static_cast<float>(column) / static_cast<float>(columns - 1) * 0.9f;
+                const float ior = 1.1f + static_cast<float>(column) * 0.08f;
+                const Material material(materialTypes[materialRow], palette[column],
+                                        roughness, 0.0f, ior);
+                if (shape == 0) {
+                    constexpr float radius = 1.0f;
+                    scene.primitives.emplace_back(Sphere{at(glm::vec3(x, radius, z)), radius, material});
+                } else if (shape == 1) {
+                    constexpr float size = 1.85f;
+                    scene.primitives.emplace_back(Box{at(glm::vec3(x, size * 0.5f, z)), glm::vec3(size), material});
+                } else {
+                    constexpr float size = 1.85f;
+                    const float cornerRadius = 0.08f + static_cast<float>(column) * 0.06f;
+                    scene.primitives.emplace_back(
+                        RoundedBox{at(glm::vec3(x, size * 0.5f, z)), glm::vec3(size), cornerRadius, material});
+                }
+            }
+        }
+    }
+
+    // Strip of four warm lights above the boxes band, a bit farther up
+    // than a single overhead panel would sit, stretched along z so
+    // they cover the full depth of the object grid (emission lowered
+    // to compensate for the much larger area), plus a cool side
+    // strip. Thin emissive boxes so they are sampled as area lights:
+    // sharp highlights whose spread shows each material's roughness.
+    const Material warmLight(Material::DIFFUSE, glm::vec3(1.0f, 0.9f, 0.75f), 0.0f, 8.0f, 1.5f);
+    for (const float lightX : {-10.5f, -3.5f, 3.5f, 10.5f}) {
+        scene.primitives.emplace_back(Box{at(glm::vec3(lightX, 13.0f, 0.0f)),
+                                          glm::vec3(4.5f, 0.08f, 29.5f), warmLight});
+    }
+    scene.primitives.emplace_back(Box{at(glm::vec3(-22.0f, 4.0f, 0.0f)), glm::vec3(0.08f, 5.0f, 26.0f),
+        Material(Material::DIFFUSE, glm::vec3(0.75f, 0.85f, 1.0f), 0.0f, 12.0f, 1.5f)});
+
+    // Completely black sky so the scene lighting reads on its own.
+    scene.skyColor = glm::vec3(0.0f);
+    scene.skyHorizon = glm::vec3(0.0f);
+    scene.skyIntensity = 0.0f;
+
+    scene.camera.position = glm::vec3(0.0f, 25.0f, 34.0f);
+    scene.camera.yaw = -90.0f;
+    scene.camera.pitch = -36.0f;
+    scene.camera.speed = 10.0f;
+    scene.camera.updateVectors();
+    return scene;
+}
+
 void Scene::buildTriangles(bool geometricChange) {
     triangles.clear();
 

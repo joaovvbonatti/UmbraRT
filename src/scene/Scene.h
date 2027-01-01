@@ -56,3 +56,4 @@ Scene sponzaScene();
 Scene sponzaDragonScene();
 Scene primitiveShowcase();
 Scene metalSpheresScene();
+Scene materialShowcaseScene();
