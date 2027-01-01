@@ -200,6 +200,47 @@ float dielectricReflectance(float cosine, float ior) {
     return r0 + (1.0 - r0) * pow(1.0 - cosine, 5.0);
 }
 
+float dielectricF0(float ior) {
+    float r0 = (max(ior, 1.0) - 1.0) / (max(ior, 1.0) + 1.0);
+    return r0 * r0;
+}
+
+// Glossy (opaque rough dielectric): a Lambert diffuse lobe scaled by
+// (1 - F) layered with a GGX specular lobe whose F0 comes from the IOR.
+// The lobe is chosen by sampling with probability pSpec (the clamped
+// view Fresnel); weight/pdf are divided/multiplied by that probability
+// so the estimator stays unbiased for the combined BSDF. The returned
+// pdf is the chosen lobe's pdf times its selection probability (the
+// exact mixture pdf is recomputed where MIS needs it).
+MetalSample sampleGlossy(vec3 incomingDirection, vec3 normal, vec3 albedo, float roughness, float ior, inout Sampler sampler) {
+    MetalSample result;
+    result.direction = normalize(reflect(incomingDirection, normal));
+    result.weight = vec3(0.0);
+    result.pdf = 0.0;
+    result.valid = false;
+
+    vec3 view = -incomingDirection;
+    float ndv = dot(normal, view);
+    if (ndv <= EPSILON)
+        return result;
+
+    float safeIor = max(ior, 1.0);
+    float fresnelView = dielectricReflectance(ndv, safeIor);
+    float pSpec = clamp(fresnelView, 0.0, 0.95);
+
+    if (random(sampler) < pSpec) {
+        result = sampleMetal(incomingDirection, normal, vec3(dielectricF0(safeIor)), roughness, sampler);
+        result.weight /= max(pSpec, 1e-4);
+        result.pdf *= pSpec; // negative delta sentinel (mirror) is preserved
+    } else {
+        result.direction = sampleCosineHemisphere(normal, sampler);
+        result.weight = albedo * ((1.0 - fresnelView) / max(1.0 - pSpec, 1e-4));
+        result.pdf = max(dot(normal, result.direction), 0.0) / PI * (1.0 - pSpec);
+        result.valid = true;
+    }
+    return result;
+}
+
 vec3 sampleDielectric(vec3 incomingDirection, vec3 geometricNormal, float ior, float roughness, inout Sampler sampler) {
     float safeIor = max(ior, 1.0);
     bool entering = dot(incomingDirection, geometricNormal) < 0.0;

@@ -22,9 +22,10 @@ bool drawMaterialEditor(Material& material) {
         material.type = static_cast<Material::MaterialType>(type);
         changed = true;
     }
-    if (material.type == Material::METAL || material.type == Material::DIELECTRIC)
+    if (material.type == Material::METAL || material.type == Material::DIELECTRIC ||
+        material.type == Material::GLOSSY)
         changed |= ImGui::DragFloat("Roughness", &material.roughness, 0.01f, 0.0f, 1.0f);
-    if (material.type == Material::DIELECTRIC)
+    if (material.type == Material::DIELECTRIC || material.type == Material::GLOSSY)
         changed |= ImGui::DragFloat("Index of refraction", &material.ior, 0.01f, 1.0f, FLT_MAX);
     return changed;
 }

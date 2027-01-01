@@ -40,6 +40,19 @@ float evalMetalGGXPdf(vec3 incomingDirection, vec3 normal, float roughness, vec3
     return ggxReflectionPdf(alpha, dot(normal, halfVector), dot(view, halfVector));
 }
 
+// Solid-angle pdf of the glossy mixture sampling strategy (see
+// sampleGlossy) evaluated toward a direction: the clamped view-Fresnel
+// selection probability mixes the cosine diffuse pdf with the GGX
+// reflection pdf. Used for MIS in both light sampling and BSDF sampling.
+float evalGlossyPdf(vec3 incomingDirection, vec3 normal, float roughness, float ior, vec3 direction) {
+    float ndv = dot(normal, -incomingDirection);
+    if (ndv <= EPSILON)
+        return 0.0;
+    float pSpec = clamp(dielectricReflectance(ndv, max(ior, 1.0)), 0.0, 0.95);
+    return pSpec * evalMetalGGXPdf(incomingDirection, normal, roughness, direction)
+        + (1.0 - pSpec) * max(dot(normal, direction), 0.0) / PI;
+}
+
 vec3 estimateDirectEmitterLighting(HitInfo hit, vec3 incomingDirection, vec3 normal, float bsdfSurvivalProbability, inout Sampler sampler) {
     int lightCount = uEmitterCount;
     if (lightCount == 0)
@@ -67,8 +80,9 @@ vec3 estimateDirectEmitterLighting(HitInfo hit, vec3 incomingDirection, vec3 nor
             (float(lightCount) * lightSample.area * emitterCosine);
 
         // BSDF value and pdf toward the light sample: Lambertian for
-        // diffuse, Cook-Torrance GGX for metals. MIS weighs this light
-        // sampling against sampling the same direction via the BSDF lobe.
+        // diffuse, Cook-Torrance GGX for metals, the layered diffuse +
+        // GGX mixture for glossy. MIS weighs this light sampling
+        // against sampling the same direction via the BSDF lobe.
         vec3 bsdfValue;
         float bsdfPdf;
         if (hit.materialType == MATERIAL_METAL) {
@@ -76,6 +90,15 @@ vec3 estimateDirectEmitterLighting(HitInfo hit, vec3 incomingDirection, vec3 nor
             if (max(bsdfValue.r, max(bsdfValue.g, bsdfValue.b)) <= 0.0)
                 continue;
             bsdfPdf = evalMetalGGXPdf(incomingDirection, normal, hit.roughness, direction)
+                * bsdfSurvivalProbability;
+        } else if (hit.materialType == MATERIAL_GLOSSY) {
+            float fresnelView = dielectricReflectance(
+                max(dot(normal, -incomingDirection), 0.0), max(hit.ior, 1.0));
+            bsdfValue = hit.albedo / PI * (1.0 - fresnelView)
+                + evalMetalGGX(incomingDirection, normal, vec3(dielectricF0(hit.ior)), hit.roughness, direction);
+            if (max(bsdfValue.r, max(bsdfValue.g, bsdfValue.b)) <= 0.0)
+                continue;
+            bsdfPdf = evalGlossyPdf(incomingDirection, normal, hit.roughness, hit.ior, direction)
                 * bsdfSurvivalProbability;
         } else {
             bsdfValue = hit.albedo / PI;
@@ -173,10 +196,12 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler, out PrimaryHit primaryHit)
         vec3 orientedNormal = dot(ray.direction, geometricNormal) < 0.0
             ? geometricNormal : -geometricNormal;
 
-        // Metals sample upfront because their continuation weight is the
-        // GGX estimator weight (albedo is already its F0), which the
-        // Russian roulette below needs. Diffuse/dielectric keep albedo.
+        // Metals and glossy sample upfront because their continuation
+        // weight is the GGX estimator weight (for metals albedo is
+        // already its F0), which the Russian roulette below needs.
+        // Diffuse/dielectric keep albedo.
         bool isMetal = hit.materialType == MATERIAL_METAL;
+        bool isGlossy = hit.materialType == MATERIAL_GLOSSY;
         MetalSample metalSample;
         metalSample.direction = ray.direction;
         metalSample.weight = vec3(0.0);
@@ -185,6 +210,9 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler, out PrimaryHit primaryHit)
         vec3 continuationWeight = hit.albedo;
         if (isMetal) {
             metalSample = sampleMetal(ray.direction, orientedNormal, hit.albedo, hit.roughness, sampler);
+            continuationWeight = metalSample.weight;
+        } else if (isGlossy) {
+            metalSample = sampleGlossy(ray.direction, orientedNormal, hit.albedo, hit.roughness, hit.ior, sampler);
             continuationWeight = metalSample.weight;
         }
 
@@ -196,13 +224,14 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler, out PrimaryHit primaryHit)
             survivalProbability = clamp(maxThroughput, 0.05, 0.95);
         }
 
-        if (hit.materialType == MATERIAL_DIFFUSE || isMetal)
+        if (hit.materialType == MATERIAL_DIFFUSE || isMetal || isGlossy)
             radiance += throughput * estimateDirectEmitterLighting(
                 hit, ray.direction, orientedNormal, survivalProbability, sampler);
 
         throughput *= continuationWeight;
 
-        if (isMetal) {
+        vec3 incomingDirection = ray.direction;
+        if (isMetal || isGlossy) {
             if (!metalSample.valid)
                 break;
             ray.direction = metalSample.direction;
@@ -215,6 +244,14 @@ vec3 traceDiffusePath(Ray ray, inout Sampler sampler, out PrimaryHit primaryHit)
             previousBsdfPdf = max(dot(orientedNormal, ray.direction), 0.0) / PI * survivalProbability;
         else if (isMetal)
             previousBsdfPdf = metalSample.pdf * survivalProbability; // -1 = mirror delta
+        else if (isGlossy)
+            // Exact mixture pdf at the sampled direction, except for a
+            // mirror-delta specular pick (negative pdf sentinel), which
+            // keeps the delta treatment above.
+            previousBsdfPdf = metalSample.pdf < 0.0
+                ? metalSample.pdf * survivalProbability
+                : evalGlossyPdf(incomingDirection, orientedNormal, hit.roughness, hit.ior, ray.direction)
+                    * survivalProbability;
         else
             previousBsdfPdf = 0.0; // dielectric: delta reflection/refraction
         ray.origin = hit.position + ray.direction * (EPSILON * 2.0);

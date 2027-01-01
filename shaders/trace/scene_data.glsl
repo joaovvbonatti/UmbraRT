@@ -76,6 +76,7 @@ const int RUSSIAN_ROULETTE_START_DEPTH = 3;
 const int MATERIAL_DIFFUSE = 0;
 const int MATERIAL_METAL = 1;
 const int MATERIAL_DIELECTRIC = 2;
+const int MATERIAL_GLOSSY = 3;
 
 // Primitive kinds. Must match PrimitiveKind in src/renderer/GpuScene.cpp.
 const int PRIM_SPHERE = 0;

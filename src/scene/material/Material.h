@@ -9,12 +9,14 @@ public:
         DIFFUSE = 0,
         METAL,
         DIELECTRIC,
+        GLOSSY,
     };
 
     static constexpr const char* names[] = {
         "Diffuse",
         "Metal",
-        "Dielectric"
+        "Dielectric",
+        "Glossy"
     };
 
     int type = DIFFUSE;
